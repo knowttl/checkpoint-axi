@@ -15,6 +15,7 @@ document:
     src/catalogue.ts owns executable commands. Planned inventory never enables execution.
     scripts/test-changes.ts owns affected-test selection and the fixed safety baseline.
 review:
+  max_fix_rounds: 2
   path_instructions:
     - path: "**"
       instructions: |
