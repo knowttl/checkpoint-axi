@@ -24,7 +24,9 @@ corepack pnpm run identifiers:check
 Automated checks must work offline with synthetic data, the network-deny guard and isolated HOME/XDG/agent directories.
 The test command builds and typechecks, then selects tests affected by changes since the merge base with `origin/main`, including tracked working changes and untracked files.
 It always runs the packaged CLI, profile safety, network guard and identifier guard baseline.
-Changes to package metadata, lockfile, TypeScript/Vitest config, scripts, test support, fixtures, inventory or no-mistakes configuration run the full suite.
+Use `corepack pnpm run test:selective` to run only tests affected by the diff against `origin/main`, skip tests on docs-only diffs, and fall back to the full suite for shared core modules, binaries, package metadata, lockfile, TypeScript/Vitest config, scripts, test support, fixtures, inventory or no-mistakes configuration.
+Use `corepack pnpm run test:full` to run the full test suite unconditionally.
+Changes to package metadata, lockfile, TypeScript/Vitest config, scripts, test support, fixtures, inventory, binaries or shared core modules run the full suite.
 The selector fails if it cannot compute the merge base or find the safety baseline.
 Follow the canonical Test quality rules in [AGENTS.md](AGENTS.md#tests-and-public-repository-hygiene).
 Repeat tests that touch async work or I/O after fixing failures.
