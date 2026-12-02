@@ -143,6 +143,22 @@ test("selective mode falls back to full suite when a tracked file is deleted", (
   expect(data.fallbackReasons).toContain("src/downloads.ts");
 });
 
+test("selective mode falls back to full suite when a tracked source file is renamed into docs", () => {
+  const { data } = withSyntheticRepo((directory, git) => {
+    writeRelative(directory, "src/transport.ts", "export const transportSentinel = 1;\n");
+    git("add", "src/transport.ts");
+    git("-c", "user.name=Synthetic", "-c", "user.email=synthetic@example.test", "commit", "--quiet", "-m", "add shared");
+    git("update-ref", "refs/remotes/origin/main", "HEAD");
+    mkdirSync(join(directory, "docs"), { recursive: true });
+    git("mv", "src/transport.ts", "docs/transport.md");
+    git("-c", "user.name=Synthetic", "-c", "user.email=synthetic@example.test", "commit", "--quiet", "-m", "rename to docs");
+  }, ["--selective"]);
+  expect(data.mode).toBe("full-suite");
+  expect(data.vitestArgs).toEqual(["run"]);
+  expect(data.changed).toContain("src/transport.ts");
+  expect(data.fallbackReasons).toContain("src/transport.ts");
+});
+
 test("full mode always selects the full suite", () => {
   const { data } = withSyntheticRepo((directory) => {
     writeRelative(directory, "README.md");
