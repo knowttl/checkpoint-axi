@@ -37,7 +37,7 @@
     "typecheck": "tsc --noEmit -p tsconfig.json && tsc -p tsconfig.tooling.json",
     "lint": "corepack pnpm run typecheck",
     "test": "node scripts/isolated.ts node scripts/run-tests.ts",
-    "test:selective": "corepack pnpm run lint && corepack pnpm test && corepack pnpm run spec:check && corepack pnpm run docs:check && corepack pnpm run identifiers:check",
+    "test:selective": "corepack pnpm test && corepack pnpm run lint && corepack pnpm run spec:check && corepack pnpm run docs:check && corepack pnpm run identifiers:check",
     "docs:generate": "node scripts/generate-docs.ts",
     "docs:check": "node scripts/generate-docs.ts --check",
     "spec:generate": "node scripts/specs.ts --generate",
