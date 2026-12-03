@@ -1,7 +1,7 @@
 no_ci: true
 commands:
   prepare: 'node scripts/isolated.ts corepack pnpm install --frozen-lockfile --ignore-scripts --config.confirm-modules-purge=false'
-  test: 'corepack pnpm test && corepack pnpm run spec:check && corepack pnpm run docs:check && corepack pnpm run identifiers:check'
+  test: 'corepack pnpm run test:selective'
   lint: 'node scripts/isolated.ts corepack pnpm run lint'
 document:
   instructions: |
@@ -13,7 +13,7 @@ document:
     inventory/specs.json pins the vendor PDF URL and byte hash; the PDF is not redistributed.
     scripts/specs.ts checks provenance and generates inventory/capabilities.json from the design ledger.
     src/catalogue.ts owns executable commands. Planned inventory never enables execution.
-    scripts/test-changes.ts owns affected-test selection and the fixed safety baseline.
+    scripts/run-tests.ts owns the full build, typecheck and test run.
 review:
   max_fix_rounds: 2
   path_instructions:
