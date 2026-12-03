@@ -23,7 +23,7 @@ corepack pnpm run identifiers:check
 
 Automated checks must work offline with synthetic data, the network-deny guard and isolated HOME/XDG/agent directories.
 The test command builds, typechecks and runs the full suite with the network-deny guard.
-`corepack pnpm run test:selective` runs the full suite plus the spec, docs and identifier checks, the same command the no-mistakes pipeline uses.
+`corepack pnpm run test:selective` runs lint, the full suite and the spec, docs and identifier checks.
 The full suite is short, so no selection map is kept.
 Follow the canonical Test quality rules in [AGENTS.md](AGENTS.md#tests-and-public-repository-hygiene).
 Repeat tests that touch async work or I/O after fixing failures.

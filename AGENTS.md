@@ -20,7 +20,7 @@ Writes must require operation scope, preview, exact confirmation and durable red
 
 Tests use synthetic fixtures and deny external network access.
 `scripts/isolated.ts` isolates HOME, XDG directories and agent configuration.
-`scripts/run-tests.ts` builds, typechecks and runs the full suite; `test:selective` adds the spec, docs and identifier checks.
+`scripts/run-tests.ts` builds, typechecks and runs the full suite; `test:selective` adds lint and the spec, docs and identifier checks.
 Canonical source: knowttl/bstack revision feeccb1e6f1ae119bf4c74277c8bad328b05afe8, skills/verification/references/testing.md.
 <!-- BEGIN canonical test-quality rules -->
 **Test quality.** Write and review every test against these rules.
