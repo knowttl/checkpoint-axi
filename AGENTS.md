@@ -6,7 +6,7 @@ Run `corepack pnpm test` for the full suite and `corepack pnpm run test:selectiv
 Layout, security boundaries and write safeguards are in [CONTRIBUTING.md](CONTRIBUTING.md#layout-and-boundaries) and [docs/design.md](docs/design.md).
 Never add free origins, arbitrary HTTP, secrets in argv or output, or write-policy bypasses.
 Never hand-edit generated files or changelogs; regenerate them with the scripts.
-Never use live tenants, credentials, customer domains or internal hosts in code, fixtures, docs or pull requests.
+Never use live tenants, tenant identifiers, credentials, customer domains or internal hosts in code, fixtures, docs or pull requests.
 Do not add hosted test workflows; only release publication runs on GitHub.
 Write and review tests by the bstack verification skill and apply bstack-mode for routing.
 Keep each full Markdown sentence on its own line and use plain dashes.
