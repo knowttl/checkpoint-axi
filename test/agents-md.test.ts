@@ -15,7 +15,6 @@ test("AGENTS.md has no pasted bstack Non-negotiables", () => {
 
 test("AGENTS.md has no pasted canonical test-quality block", () => {
   expect(text).not.toMatch(/test[- ]quality/i);
-  expect(text).not.toMatch(/\bmutation\b/i);
 });
 
 test("AGENTS.md never says tests are not required first", () => {

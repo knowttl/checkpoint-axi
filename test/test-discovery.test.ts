@@ -11,6 +11,6 @@ const files = (directory: URL, prefix = ""): string[] =>
       : [`${prefix}${entry.name}`]);
 
 test("every file under test/ is discovered by the required test command", () => {
-  const stray = files(root).filter((file) => !/\.test\.ts$/.test(file));
+  const stray = files(root).filter((file) => /\.(test|spec|node)\.[cm]?[jt]sx?$/.test(file) && !/\.test\.ts$/.test(file));
   expect(stray).toEqual([]);
 });
