@@ -40,8 +40,15 @@ function withinBudget(text: string): boolean {
   return Buffer.byteLength(text, "utf8") < 4096 && lineCount(text) < 25;
 }
 
+const linesWith = (text: string, needles: string[]): number =>
+  text.split("\n").filter((line) => needles.some((needle) => line.includes(needle))).length;
+
 function pastesBstack(text: string): boolean {
-  return count(text, titles) >= 2 || count(text, ruleSentences) >= 2 || text.includes(marker);
+  return count(text, titles) >= 2 || linesWith(text, titles) >= 2 || count(text, ruleSentences) >= 2 || text.includes(marker);
+}
+
+function agentsProblems(text: string): string[] {
+  return [...(withinBudget(text) ? [] : ["over budget"]), ...(pastesBstack(text) ? ["pasted bstack text"] : [])];
 }
 
 function agentsFiles(dir: string): string[] {
