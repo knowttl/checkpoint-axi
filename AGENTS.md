@@ -8,5 +8,6 @@ Never add free origins, arbitrary HTTP, secrets in argv or output, or write-poli
 Never hand-edit generated files or changelogs; regenerate them with the scripts.
 Never use live tenants, tenant identifiers, credentials, customer domains or internal hosts in code, fixtures, docs or pull requests.
 Do not add hosted test workflows; only release publication runs on GitHub.
-Write and review tests by the bstack verification skill and apply bstack-mode for routing.
+Read the canonical test-quality rules in the verification skill.
+Follow the bstack Non-negotiables in /bstack-mode.
 Keep each full Markdown sentence on its own line and use plain dashes.

@@ -1,11 +1,11 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { expect, test } from "vitest";
+import { describe, expect, test } from "vitest";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const skipped = new Set([".git", "node_modules", "testdata"]);
-const ruleHeadings = [
+const titles = [
   "Audit before editing.",
   "Enforce the constraint ladder.",
   "Prove checks before trusting them.",
@@ -13,23 +13,35 @@ const ruleHeadings = [
   "Match ceremony to stakes.",
   "Derive the design from observable contracts.",
 ];
+const ruleSentences = [
+  "Write and review every test against these rules.",
+  "Trust upstream invariants: do not test states that types, schemas or database constraints already rule out.",
+  "Assert outcomes from an agreed source",
+  "Mock only true external boundaries",
+  "Test through the public interface: no private helpers",
+  "Every assertion must be able to fail when the behaviour breaks",
+];
 const marker = "BEGIN canonical test-quality rules";
+const pointers = [
+  "Read the canonical test-quality rules in the verification skill.",
+  "**Test quality.** See docs/testing.md.",
+  "Follow the bstack Non-negotiables in /bstack-mode.",
+];
+const requiredPointers = [pointers[0], pointers[2]] as string[];
 
-function lines(text: string): string[] {
+const count = (text: string, needles: string[]): number => needles.filter((needle) => text.includes(needle)).length;
+
+function lineCount(text: string): number {
   const all = text.split("\n");
-  return all[all.length - 1] === "" ? all.slice(0, -1) : all;
+  return (all[all.length - 1] === "" ? all.slice(0, -1) : all).length;
 }
 
-function headingLineCount(text: string): number {
-  return lines(text).filter((line) => ruleHeadings.some((heading) => line.includes(heading))).length;
+function withinBudget(text: string): boolean {
+  return Buffer.byteLength(text, "utf8") < 4096 && lineCount(text) < 25;
 }
 
-function hasMarker(text: string): boolean {
-  return lines(text).some((line) => line.includes(marker));
-}
-
-function overBudget(text: string): boolean {
-  return lines(text).length >= 25 || Buffer.byteLength(text, "utf8") > 4096;
+function pastesBstack(text: string): boolean {
+  return count(text, titles) >= 2 || count(text, ruleSentences) >= 2 || text.includes(marker);
 }
 
 function agentsFiles(dir: string): string[] {
@@ -39,43 +51,44 @@ function agentsFiles(dir: string): string[] {
   });
 }
 
-test("two rule heading lines in one file fail", () => {
-  expect(headingLineCount("Audit before editing.\nVerify real behaviour.\n")).toBe(2);
-  expect(headingLineCount("Audit before editing.\n")).toBe(1);
+const rootText = readFileSync(join(root, "AGENTS.md"), "utf8");
+
+describe("budget", () => {
+  test("4095 bytes passes", () => expect(withinBudget("a".repeat(4095))).toBe(true));
+  test("4096 bytes fails", () => expect(withinBudget("a".repeat(4096))).toBe(false));
+  test("24 lines passes", () => expect(withinBudget("a\n".repeat(24))).toBe(true));
+  test("25 lines fails", () => expect(withinBudget("a\n".repeat(25))).toBe(false));
+  test("trailing blank lines padded to 25 lines fail", () => expect(withinBudget(`a${"\n".repeat(25)}`)).toBe(false));
+  test("the root AGENTS.md stays within the budget", () => expect(withinBudget(rootText)).toBe(true));
 });
 
-test("the canonical begin marker line fails", () => {
-  expect(hasMarker("x\n<!-- BEGIN canonical test-quality rules -->\n")).toBe(true);
-  expect(hasMarker("x\n")).toBe(false);
+describe("pasted bstack text by content", () => {
+  test("pasted rules without any HTML comment fail", () => {
+    expect(pastesBstack(ruleSentences.slice(0, 2).join("\n"))).toBe(true);
+  });
+  test("two pasted Non-negotiable lines fail", () => {
+    expect(pastesBstack("1. **Audit before editing.** x\n2. **Verify real behaviour.** y\n")).toBe(true);
+  });
+  test("the begin marker fails", () => expect(pastesBstack(`x ${marker} y`)).toBe(true));
+  test("one Non-negotiable title alone passes", () => expect(pastesBstack("Audit before editing.\n")).toBe(false));
+  test("the three pointer lines pass", () => expect(pastesBstack(pointers.join("\n"))).toBe(false));
+  test("every AGENTS.md in the repo has no pasted bstack text", () => {
+    const files = agentsFiles(root);
+    expect(files).toContain(join(root, "AGENTS.md"));
+    for (const file of files) expect(pastesBstack(readFileSync(file, "utf8")), file).toBe(false);
+  });
 });
 
-test("25 lines or more than 4096 bytes fails the budget", () => {
-  expect(overBudget("a\n".repeat(25))).toBe(true);
-  expect(overBudget("a\n".repeat(24))).toBe(false);
-  expect(overBudget("a".repeat(4097))).toBe(true);
+describe("required pointers", () => {
+  test("the verification skill pointer is present", () => expect(rootText).toContain(requiredPointers[0]));
+  test("the bstack-mode pointer is present", () => expect(rootText).toContain(requiredPointers[1]));
 });
 
-test("ordinary pointer lines pass every rule", () => {
-  const pointers = [
-    "Read the canonical test-quality rules in the verification skill.",
-    "**Test quality.** See docs/testing.md.",
-    "Follow the bstack Non-negotiables in /bstack-mode.",
-  ].join("\n");
-  expect(headingLineCount(pointers)).toBeLessThan(2);
-  expect(hasMarker(pointers)).toBe(false);
-  expect(overBudget(pointers)).toBe(false);
-});
-
-test("every AGENTS.md in the repo passes the heading and marker rules", () => {
-  const files = agentsFiles(root);
-  expect(files).toContain(join(root, "AGENTS.md"));
-  for (const file of files) {
-    const text = readFileSync(file, "utf8");
-    expect(headingLineCount(text), file).toBeLessThan(2);
-    expect(hasMarker(text), file).toBe(false);
-  }
-});
-
-test("the root AGENTS.md stays within the budget", () => {
-  expect(overBudget(readFileSync(join(root, "AGENTS.md"), "utf8"))).toBe(false);
+describe("forbidden lines", () => {
+  test("Tests are never required first", () => expect(rootText).not.toContain("Tests are never required first"));
+  test("canonical source revision line", () => expect(rootText).not.toContain("Canonical source: knowttl/bstack"));
+  test("the begin marker", () => expect(rootText).not.toContain(marker));
+  test("pasted rules lead sentence", () => expect(rootText).not.toContain(ruleSentences[0]));
+  test("pasted upstream invariants rule", () => expect(rootText).not.toContain(ruleSentences[1]));
+  test("pasted public interface rule", () => expect(rootText).not.toContain(ruleSentences[4]));
 });
