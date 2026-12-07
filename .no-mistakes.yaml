@@ -19,10 +19,10 @@ review:
   path_instructions:
     - path: "**"
       instructions: |
-        Test quality: apply the "Test quality" rules in AGENTS.md to every added or changed test.
-        Flag each violation as a finding naming the rule number, the test file:line and the evidence.
+        Test quality: apply the bstack verification skill's testing rules to every added or changed test.
+        Flag each violation as a finding naming the rule, the test file:line and the evidence.
         Respect the listed exemptions.
-        Never ask for a test to be written first or only to raise coverage.
+        Do not ask for tests only to raise coverage.
     - path: "src/**/profile*"
       instructions: |
         Reject unknown fields and partial env profiles. File profiles never mix env fields.
