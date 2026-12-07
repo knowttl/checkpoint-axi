@@ -69,9 +69,15 @@ describe("pasted bstack text by content", () => {
   test("two pasted Non-negotiable lines fail", () => {
     expect(pastesBstack("1. **Audit before editing.** x\n2. **Verify real behaviour.** y\n")).toBe(true);
   });
+  test("the same title on two lines fails", () => {
+    expect(pastesBstack("Audit before editing.\nAudit before editing.\n")).toBe(true);
+  });
   test("the begin marker fails", () => expect(pastesBstack(`x ${marker} y`)).toBe(true));
   test("one Non-negotiable title alone passes", () => expect(pastesBstack("Audit before editing.\n")).toBe(false));
   test("the three pointer lines pass", () => expect(pastesBstack(pointers.join("\n"))).toBe(false));
+  test("the three pointer lines fit the budget and have no pasted text", () => {
+    expect(agentsProblems(pointers.join("\n"))).toEqual([]);
+  });
   test("every AGENTS.md in the repo has no pasted bstack text", () => {
     const files = agentsFiles(root);
     expect(files).toContain(join(root, "AGENTS.md"));
