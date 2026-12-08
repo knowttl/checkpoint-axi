@@ -42,7 +42,8 @@ function withinBudget(text: string): boolean {
 }
 
 function fileWithinBudget(path: string): boolean {
-  return withinBudget(readFileSync(path, "utf8"));
+  const raw = readFileSync(path);
+  return raw.length < 4096 && lineCount(raw.toString("utf8")) < 25;
 }
 
 const linesWith = (text: string, needles: string[]): number =>
