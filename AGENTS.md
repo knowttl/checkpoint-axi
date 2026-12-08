@@ -2,7 +2,7 @@
 
 Use Node.js 24 or later and pnpm through Corepack for development.
 Run `corepack pnpm run build`, `corepack pnpm run lint`, `corepack pnpm test`, `corepack pnpm run spec:check`, `corepack pnpm run docs:check`, and `corepack pnpm run identifiers:check`.
-`.no-mistakes.yaml` separates preparation, tests and lint.
+The maintainer's merge gate runs `corepack pnpm run test:selective` and an independent review of every pull request.
 Do not add hosted test workflows; only release publication runs on GitHub.
 
 ## Layout and boundaries
