@@ -8,6 +8,7 @@ for (const [entry, ...args] of [
   ["node_modules/typescript/bin/tsc", "-p", "tsconfig.json"],
   ["node_modules/typescript/bin/tsc", "--noEmit", "-p", "tsconfig.tooling.json"],
   ["node_modules/vitest/vitest.mjs", "run"],
+  ["test/retired-gate-path.node-test.ts"],
 ] as [string, ...string[]][]) {
   const result = spawnSync(process.execPath, [fileURLToPath(new URL(`../${entry}`, import.meta.url)), ...args], {
     cwd: root, stdio: "inherit", env: { ...process.env,
