@@ -43,3 +43,9 @@ test("the retired gate scan finds offences in a checkout path containing a space
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+test("the guard source names the retired gate on only its two scan lines", () => {
+  const named = new RegExp(["no", "mistakes"].join("-"), "i");
+  const lines = readFileSync(new URL(import.meta.url), "utf8").split("\n").filter((line) => named.test(line));
+  expect(lines).toHaveLength(2);
+});
