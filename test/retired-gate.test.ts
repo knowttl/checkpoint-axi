@@ -4,6 +4,7 @@ import { join, relative, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { expect, test } from "vitest";
 
+const name = ["no", "mistakes"].join("-");
 const gate = /(?<![.\w/-])no-mistakes(?![\w-])/i;
 const rootFiles = ["AGENTS.md", "CLAUDE.md", "CONTRIBUTING.md", "README.md"];
 
@@ -35,10 +36,10 @@ test("the retired gate scan finds offences in a checkout path containing a space
   const root = mkdtempSync(join(tmpdir(), "retired gate "));
   try {
     mkdirSync(join(root, "docs"));
-    writeFileSync(join(root, "AGENTS.md"), "ok\nThe no-mistakes gate runs here.\n");
-    writeFileSync(join(root, "docs", "a.md"), "no-mistakes\n");
-    writeFileSync(join(root, ".no-mistakes.yaml"), "x: 1\n");
-    expect(retiredGateOffences(pathToFileURL(`${root}/`))).toEqual(["AGENTS.md:2", "docs/a.md:1", ".no-mistakes.yaml exists"]);
+    writeFileSync(join(root, "AGENTS.md"), `ok\nThe ${name} gate runs here.\n`);
+    writeFileSync(join(root, "docs", "a.md"), `${name}\n`);
+    writeFileSync(join(root, `.${name}.yaml`), "x: 1\n");
+    expect(retiredGateOffences(pathToFileURL(`${root}/`))).toEqual(["AGENTS.md:2", "docs/a.md:1", `.${name}.yaml exists`]);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
