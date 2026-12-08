@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative, sep } from "node:path";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { expect, test } from "vitest";
 
 const gate = /(?<![.\w/-])no-mistakes(?![\w-])/i;
@@ -16,7 +16,7 @@ function markdownUnder(root: string, dir: string): string[] {
 }
 
 function retiredGateOffences(rootUrl: URL): string[] {
-  const root = rootUrl.pathname;
+  const root = fileURLToPath(rootUrl);
   const files = [
     ...rootFiles.map((name) => join(root, name)).filter(existsSync),
     ...(existsSync(join(root, "docs")) ? markdownUnder(root, join(root, "docs")) : []),
