@@ -1,3 +1,0 @@
-[{"finding_id":"R0-F1","sha":"55ca7ae92ce2e2198f27b1826f5fef671d83f0a9","summary":"test:selective now runs the frozen-lockfile install via the deps script"},
-{"finding_id":"R0-F2","sha":"55ca7ae92ce2e2198f27b1826f5fef671d83f0a9","test_name":"the scan finds offences in a checkout path containing a space","test_command":"node --test test/retired-gate.test.ts --test-name-pattern=\"the scan finds offences in a checkout path containing a space\""},
-{"finding_id":"R0-F3","sha":"55ca7ae92ce2e2198f27b1826f5fef671d83f0a9","summary":"PR body now includes passing standalone test output"}]
