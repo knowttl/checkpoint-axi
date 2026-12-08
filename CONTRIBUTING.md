@@ -28,7 +28,8 @@ The full suite is short, so no selection map is kept.
 Follow the canonical Test quality rules in [AGENTS.md](AGENTS.md#tests-and-public-repository-hygiene).
 Repeat tests that touch async work or I/O after fixing failures.
 Never use a live tenant, customer identifiers or real credentials.
-Hosted pull-request test CI is deliberately absent; `.no-mistakes.yaml` declares `no_ci: true`.
+Hosted pull-request test CI is deliberately absent.
+The maintainer's merge gate runs `corepack pnpm run test:selective` and an independent review before merge.
 
 After catalogue changes, build and run `docs:generate`, then `docs:check`.
 After an explicit PDF review, update the source pin and design ledger, run `spec:generate`, then `node scripts/specs.ts --check --pdf <local-path>`.
