@@ -1,4 +1,5 @@
-import { readFileSync, readdirSync } from "node:fs";
+import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, test } from "vitest";
@@ -40,6 +41,10 @@ function withinBudget(text: string): boolean {
   return Buffer.byteLength(text, "utf8") < 4096 && lineCount(text) < 25;
 }
 
+function fileWithinBudget(path: string): boolean {
+  return withinBudget(readFileSync(path, "utf8"));
+}
+
 const linesWith = (text: string, needles: string[]): number =>
   text.split("\n").filter((line) => needles.some((needle) => line.includes(needle))).length;
 
@@ -66,7 +71,16 @@ describe("budget", () => {
   test("24 lines passes", () => expect(withinBudget("a\n".repeat(24))).toBe(true));
   test("25 lines fails", () => expect(withinBudget("a\n".repeat(25))).toBe(false));
   test("trailing blank lines padded to 25 lines fail", () => expect(withinBudget(`a${"\n".repeat(25)}`)).toBe(false));
-  test("the root AGENTS.md stays within the budget", () => expect(withinBudget(rootText)).toBe(true));
+  test("the root AGENTS.md stays within the budget", () => expect(fileWithinBudget(join(root, "AGENTS.md"))).toBe(true));
+  test("a file of 4095 raw bytes that are not valid UTF-8 passes", () => {
+    const dir = mkdtempSync(join(tmpdir(), "checkpoint-axi-budget-"));
+    try {
+      writeFileSync(join(dir, "AGENTS.md"), Buffer.alloc(4095, 0xff));
+      expect(fileWithinBudget(join(dir, "AGENTS.md"))).toBe(true);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
 });
 
 describe("pasted bstack text by content", () => {
