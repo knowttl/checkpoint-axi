@@ -1,5 +1,6 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, relative, sep } from "node:path";
+import { fileURLToPath } from "node:url";
 
 const gate = /(?<![.\w/-])no-mistakes(?![\w-])/i;
 const rootFiles = ["AGENTS.md", "CLAUDE.md", "CONTRIBUTING.md", "README.md"];
@@ -13,7 +14,7 @@ function markdownUnder(root: string, dir: string): string[] {
 }
 
 export function retiredGateOffences(rootUrl: URL): string[] {
-  const root = rootUrl.pathname;
+  const root = fileURLToPath(rootUrl);
   const files = [
     ...rootFiles.map((name) => join(root, name)).filter(existsSync),
     ...(existsSync(join(root, "docs")) ? markdownUnder(root, join(root, "docs")) : []),
