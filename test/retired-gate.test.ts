@@ -45,6 +45,25 @@ test("the retired gate scan finds offences in a checkout path containing a space
   }
 });
 
+test("the retired gate scan flags a dotted name, any Markdown extension and only real changelog files", () => {
+  const root = mkdtempSync(join(tmpdir(), "retired-gate-"));
+  try {
+    mkdirSync(join(root, "docs", "design"), { recursive: true });
+    writeFileSync(join(root, "README.md"), `See .${name}.yaml for details.\n`);
+    writeFileSync(join(root, "docs", "Guide.MARKDOWN"), `${name}\n`);
+    writeFileSync(join(root, "docs", "CHANGELOG"), `${name}\n`);
+    writeFileSync(join(root, "docs", "CHANGELOG.md"), `${name}\n`);
+    writeFileSync(join(root, "docs", "Changelog.markdown"), `${name}\n`);
+    writeFileSync(join(root, "docs", "CHANGELOG-notes.md"), `${name}\n`);
+    writeFileSync(join(root, "docs", "design", "x.md"), `${name}\n`);
+    expect(retiredGateOffences(pathToFileURL(`${root}/`)).sort()).toEqual(
+      ["README.md:1", "docs/CHANGELOG-notes.md:1", "docs/Guide.MARKDOWN:1"].sort(),
+    );
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test("the guard source names the retired gate on only its two scan lines", () => {
   const named = new RegExp(["no", "mistakes"].join("-"), "i");
   const lines = readFileSync(new URL(import.meta.url), "utf8").split("\n").filter((line) => named.test(line));
