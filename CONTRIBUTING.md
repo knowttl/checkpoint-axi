@@ -17,7 +17,6 @@ The planned inventory never enables execution.
 Only the seven public region gateways are allowed; never introduce a free origin or arbitrary HTTP.
 Secrets never enter argv or output, and tokens belong only in memory.
 Writes must require operation scope, preview, exact confirmation and durable redacted intent; forced read-only always wins.
-`.no-mistakes.yaml` separates preparation, tests and lint.
 `scripts/isolated.ts` isolates HOME, XDG directories and agent configuration for tests.
 
 ## Verification
