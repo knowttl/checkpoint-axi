@@ -84,6 +84,32 @@ describe("budget", () => {
   });
 });
 
+describe("raw buffer budget", () => {
+  const dir = () => mkdtempSync(join(tmpdir(), "checkpoint-axi-budget-"));
+  const onDisk = (raw: Buffer): boolean => {
+    const d = dir();
+    try {
+      writeFileSync(join(d, "AGENTS.md"), raw);
+      return fileWithinBudget(join(d, "AGENTS.md"));
+    } finally {
+      rmSync(d, { recursive: true, force: true });
+    }
+  };
+  test("raw 4096 bytes of non-ASCII content fail", () => {
+    expect(bufferWithinBudget(Buffer.from("é".repeat(2048), "utf8"))).toBe(false);
+  });
+  test("raw 4095 bytes pass", () => expect(bufferWithinBudget(Buffer.alloc(4095, 0x61))).toBe(true));
+  test("raw 4096 bytes fail", () => expect(bufferWithinBudget(Buffer.alloc(4096, 0x61))).toBe(false));
+  test("raw 24 lines pass", () => expect(bufferWithinBudget(Buffer.from("a\n".repeat(24)))).toBe(true));
+  test("raw 25 lines fail", () => expect(bufferWithinBudget(Buffer.from("a\n".repeat(25)))).toBe(false));
+  test("raw trailing blank lines padded to 25 lines fail", () => {
+    expect(bufferWithinBudget(Buffer.from(`a${"\n".repeat(25)}`))).toBe(false);
+  });
+  test("raw invalid UTF-8 of 4095 bytes passes", () => expect(bufferWithinBudget(Buffer.alloc(4095, 0xff))).toBe(true));
+  test("a 25-line file read from disk fails", () => expect(onDisk(Buffer.from("a\n".repeat(25)))).toBe(false));
+  test("a 4096-byte file read from disk fails", () => expect(onDisk(Buffer.from("é".repeat(2048), "utf8"))).toBe(false));
+});
+
 describe("pasted bstack text by content", () => {
   test("pasted rules without any HTML comment fail", () => {
     expect(pastesBstack(ruleSentences.slice(0, 2).join("\n"))).toBe(true);
