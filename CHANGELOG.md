@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.7](https://github.com/knowttl/checkpoint-axi/compare/v0.1.6...v0.1.7) (2026-12-09)
+
+
+### Bug Fixes
+
+* **test:** tighten retired-gate guard matcher and file filter ([#47](https://github.com/knowttl/checkpoint-axi/issues/47)) ([dc22f92](https://github.com/knowttl/checkpoint-axi/commit/dc22f922f3ecfcb4d4fe3f9f8e1e3b5a08da40a1))
+
 ## [0.1.6](https://github.com/knowttl/checkpoint-axi/compare/v0.1.5...v0.1.6) (2026-11-09)
 
 
