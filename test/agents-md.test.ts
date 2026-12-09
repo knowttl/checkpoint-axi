@@ -37,13 +37,12 @@ function lineCount(text: string): number {
   return (all[all.length - 1] === "" ? all.slice(0, -1) : all).length;
 }
 
-function withinBudget(text: string): boolean {
-  return Buffer.byteLength(text, "utf8") < 4096 && lineCount(text) < 25;
+function bufferWithinBudget(raw: Buffer): boolean {
+  return raw.length < 4096 && lineCount(raw.toString("utf8")) < 25;
 }
 
 function fileWithinBudget(path: string): boolean {
-  const raw = readFileSync(path);
-  return raw.length < 4096 && lineCount(raw.toString("utf8")) < 25;
+  return bufferWithinBudget(readFileSync(path));
 }
 
 const linesWith = (text: string, needles: string[]): number =>
@@ -54,7 +53,7 @@ function pastesBstack(text: string): boolean {
 }
 
 function agentsProblems(text: string): string[] {
-  return [...(withinBudget(text) ? [] : ["over budget"]), ...(pastesBstack(text) ? ["pasted bstack text"] : [])];
+  return [...(bufferWithinBudget(Buffer.from(text, "utf8")) ? [] : ["over budget"]), ...(pastesBstack(text) ? ["pasted bstack text"] : [])];
 }
 
 function agentsFiles(dir: string): string[] {
@@ -67,21 +66,17 @@ function agentsFiles(dir: string): string[] {
 const rootText = readFileSync(join(root, "AGENTS.md"), "utf8");
 
 describe("budget", () => {
-  test("4095 bytes passes", () => expect(withinBudget("a".repeat(4095))).toBe(true));
-  test("4096 bytes fails", () => expect(withinBudget("a".repeat(4096))).toBe(false));
-  test("24 lines passes", () => expect(withinBudget("a\n".repeat(24))).toBe(true));
-  test("25 lines fails", () => expect(withinBudget("a\n".repeat(25))).toBe(false));
-  test("trailing blank lines padded to 25 lines fail", () => expect(withinBudget(`a${"\n".repeat(25)}`)).toBe(false));
-  test("the root AGENTS.md stays within the budget", () => expect(fileWithinBudget(join(root, "AGENTS.md"))).toBe(true));
-  test("a file of 4095 raw bytes that are not valid UTF-8 passes", () => {
-    const dir = mkdtempSync(join(tmpdir(), "checkpoint-axi-budget-"));
-    try {
-      writeFileSync(join(dir, "AGENTS.md"), Buffer.alloc(4095, 0xff));
-      expect(fileWithinBudget(join(dir, "AGENTS.md"))).toBe(true);
-    } finally {
-      rmSync(dir, { recursive: true, force: true });
-    }
+  test("4095 bytes passes", () => expect(bufferWithinBudget(Buffer.alloc(4095, 0x61))).toBe(true));
+  test("4096 bytes fails", () => expect(bufferWithinBudget(Buffer.alloc(4096, 0x61))).toBe(false));
+  test("24 lines passes", () => expect(bufferWithinBudget(Buffer.from("a\n".repeat(24)))).toBe(true));
+  test("25 lines fails", () => expect(bufferWithinBudget(Buffer.from("a\n".repeat(25)))).toBe(false));
+  test("trailing blank lines padded to 25 lines fail", () => {
+    expect(bufferWithinBudget(Buffer.from(`a${"\n".repeat(25)}`))).toBe(false);
   });
+  test("a file of 4095 raw bytes that are not valid UTF-8 passes", () => {
+    expect(bufferWithinBudget(Buffer.alloc(4095, 0xff))).toBe(true);
+  });
+  test("the root AGENTS.md stays within the budget", () => expect(fileWithinBudget(join(root, "AGENTS.md"))).toBe(true));
 });
 
 describe("raw buffer budget", () => {
@@ -98,14 +93,6 @@ describe("raw buffer budget", () => {
   test("raw 4096 bytes of non-ASCII content fail", () => {
     expect(bufferWithinBudget(Buffer.from("é".repeat(2048), "utf8"))).toBe(false);
   });
-  test("raw 4095 bytes pass", () => expect(bufferWithinBudget(Buffer.alloc(4095, 0x61))).toBe(true));
-  test("raw 4096 bytes fail", () => expect(bufferWithinBudget(Buffer.alloc(4096, 0x61))).toBe(false));
-  test("raw 24 lines pass", () => expect(bufferWithinBudget(Buffer.from("a\n".repeat(24)))).toBe(true));
-  test("raw 25 lines fail", () => expect(bufferWithinBudget(Buffer.from("a\n".repeat(25)))).toBe(false));
-  test("raw trailing blank lines padded to 25 lines fail", () => {
-    expect(bufferWithinBudget(Buffer.from(`a${"\n".repeat(25)}`))).toBe(false);
-  });
-  test("raw invalid UTF-8 of 4095 bytes passes", () => expect(bufferWithinBudget(Buffer.alloc(4095, 0xff))).toBe(true));
   test("a 25-line file read from disk fails", () => expect(onDisk(Buffer.from("a\n".repeat(25)))).toBe(false));
   test("a 4096-byte file read from disk fails", () => expect(onDisk(Buffer.from("é".repeat(2048), "utf8"))).toBe(false));
 });
