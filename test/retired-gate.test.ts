@@ -5,14 +5,14 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { expect, test } from "vitest";
 
 const name = ["no", "mistakes"].join("-");
-const gate = /(?<![.\w/-])no-mistakes(?![\w-])/i;
+const gate = /(?<![\w/-])no-mistakes(?![\w-])/i;
 const rootFiles = ["AGENTS.md", "CLAUDE.md", "CONTRIBUTING.md", "README.md"];
 
 function markdownUnder(root: string, dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
     const path = join(dir, entry.name);
     if (entry.isDirectory()) return relative(root, path) === join("docs", "design") ? [] : markdownUnder(root, path);
-    return entry.name.endsWith(".md") && !/^CHANGELOG/i.test(entry.name) ? [path] : [];
+    return /\.(md|markdown)$/i.test(entry.name) && !/^CHANGELOG(\.[^.]+)?$/i.test(entry.name) ? [path] : [];
   });
 }
 
