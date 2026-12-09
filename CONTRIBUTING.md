@@ -7,6 +7,18 @@ Validate external data once, reject unknown command input, and use precise names
 Do not add arbitrary HTTP, free origins, credential flags or write-policy bypasses.
 Do not refactor adjacent code or hand-edit generated artifacts or changelogs.
 
+## Layout and boundaries
+
+`src/catalogue.ts` owns executable commands and generated command documentation.
+`src/profiles.ts` owns strict profile selection and SecretRefs; `src/private-file.ts` owns file read security.
+`docs/design.md` owns security invariants and planned slices.
+`inventory/specs.json` pins the vendor PDF URL and byte hash; the PDF is not redistributed.
+The planned inventory never enables execution.
+Only the seven public region gateways are allowed; never introduce a free origin or arbitrary HTTP.
+Secrets never enter argv or output, and tokens belong only in memory.
+Writes must require operation scope, preview, exact confirmation and durable redacted intent; forced read-only always wins.
+`scripts/isolated.ts` isolates HOME, XDG directories and agent configuration for tests.
+
 ## Verification
 
 Use Node.js 24 or later and pnpm through Corepack for development.
@@ -25,7 +37,7 @@ Automated checks must work offline with synthetic data, the network-deny guard a
 The test command builds, typechecks and runs the full suite with the network-deny guard.
 `corepack pnpm run test:selective` first installs dependencies from the lockfile with `corepack pnpm run deps`, then runs lint, the full suite and the spec, docs and identifier checks.
 The full suite is short, so no selection map is kept.
-Follow the canonical Test quality rules in [AGENTS.md](AGENTS.md#tests-and-public-repository-hygiene).
+Write and review tests by the bstack verification skill.
 Repeat tests that touch async work or I/O after fixing failures.
 Never use a live tenant, customer identifiers or real credentials.
 Hosted pull-request test CI is deliberately absent.
