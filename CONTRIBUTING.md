@@ -36,12 +36,13 @@ corepack pnpm run identifiers:check
 
 Automated checks must work offline with synthetic data, the network-deny guard and isolated HOME/XDG/agent directories.
 The test command builds, typechecks and runs the full suite with the network-deny guard.
-`corepack pnpm run test:selective` runs lint, the full suite and the spec, docs and identifier checks.
+`corepack pnpm run test:selective` first installs dependencies from the lockfile with `corepack pnpm run deps`, then runs lint, the full suite and the spec, docs and identifier checks.
 The full suite is short, so no selection map is kept.
 Write and review tests by the bstack verification skill.
 Repeat tests that touch async work or I/O after fixing failures.
 Never use a live tenant, customer identifiers or real credentials.
-Hosted pull-request test CI is deliberately absent; `.no-mistakes.yaml` declares `no_ci: true`.
+Hosted pull-request test CI is deliberately absent.
+The maintainer's merge gate runs `corepack pnpm run test:selective` and an independent review before merge.
 
 After catalogue changes, build and run `docs:generate`, then `docs:check`.
 After an explicit PDF review, update the source pin and design ledger, run `spec:generate`, then `node scripts/specs.ts --check --pdf <local-path>`.
