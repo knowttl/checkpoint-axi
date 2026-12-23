@@ -10,9 +10,10 @@ Use `home --offline` for local profile status without resolving secrets or calli
 
 Run `checkpoint-axi setup hooks` only on explicit request to install or repair user-level Claude Code and Codex SessionStart hooks and an OpenCode ambient context plugin.
 Setup preserves unrelated settings, repeats without rewriting unchanged files and repairs executable paths after relocation.
-It enables Codex's shared `[features].hooks` flag.
+Setup never creates or edits Codex's `config.toml`.
+Codex 0.124 and later run hooks by default, so set `[features] hooks = true` there yourself only if you turned hooks off.
 Claude settings use `$CLAUDE_CONFIG_DIR/settings.json`, defaulting to `~/.claude/settings.json`.
-Codex hooks and feature configuration use `$CODEX_HOME/hooks.json` and `$CODEX_HOME/config.toml`, defaulting to `~/.codex`.
+Codex hooks use `$CODEX_HOME/hooks.json`, defaulting to `~/.codex/hooks.json`.
 The OpenCode plugin uses `$XDG_CONFIG_HOME/opencode/plugins/axi-checkpoint-axi-hook.js`, defaulting to `~/.config/opencode/plugins/axi-checkpoint-axi-hook.js`.
 Setup uses the portable `checkpoint-axi-hook` name on non-Windows systems only when PATH resolves it to this installation before any empty or relative PATH entry; otherwise it uses the absolute Node executable and hook script.
 Claude uses executable-plus-arguments hooks, Codex uses a shell command, and OpenCode launches the executable with separate arguments.
@@ -21,7 +22,6 @@ Failures exit 1 with `HOOK_SETUP_FAILED`, identify affected paths and may leave 
 The integration runs `checkpoint-axi-hook`, showing the same bounded read-only home view with a 25-second hook timeout.
 No ordinary command writes agent configuration, and setup never changes profile permissions.
 To remove the integrations, delete their SessionStart entries from the Claude and Codex files and remove the OpenCode plugin file at those effective paths.
-Leave Codex's shared hooks feature enabled if other integrations use it.
 
 See [environment variables and platform defaults](../README.md#configuration) for the complete variable table.
 
