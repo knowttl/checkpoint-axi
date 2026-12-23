@@ -25,7 +25,7 @@ export function responseErrorDetails(error: unknown, diagnostics?: ResponseDiagn
     const status = vendorStatus(error);
     return { ...(status === undefined ? {} : { vendorStatus: status }), ...(error.cause ? responseErrorDetails(error.cause, diagnostics) : {}) };
   }
-  return { ...diagnostics?.forError(error), ...(error instanceof ResponseInvalidError ? error.diagnostics : {}) };
+  return { ...((error as { outcome?: unknown }).outcome === "NOT_SENT" ? { outcome: "NOT_SENT" } : {}), ...diagnostics?.forError(error), ...(error instanceof ResponseInvalidError ? error.diagnostics : {}) };
 }
 
 // The service's HTTP status on an unacknowledged write; the outcome itself stays unknown.

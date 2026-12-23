@@ -80,7 +80,7 @@ export async function exceptionWriteCommand(name: `exception ${SectoolsAction}`,
     const noop = action === "remove" ? parsed.data.length === 0 : parsed.data.some(same);
     return { noop, state: { existing: action === "create" ? parsed.data.filter(same) : parsed.data, ...(data ? { requested: data } : {}) } };
   };
-  return coordinateWrite({ operation, targets: [target], flags, store, scope: { profile: profile.name, region: profile.region }, checkScope, readState,
+  return coordinateWrite({ operation, targets: [target], flags, store, scope: { profile: profile.name, region: profile.region }, checkScope, readState, sent: session.mutationSent,
     send: async (authorization, checkScopeBeforeSend) => {
       await session.exceptionWrite(authorization, kind, action, target, checkScopeBeforeSend, data);
       return { help: [`Run checkpoint-axi exception ${action === "create" ? `list ${kind}` : `show ${kind} ${id}`} to reconcile the accepted request; live behavior is uncommissioned`] };

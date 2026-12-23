@@ -47,8 +47,13 @@ The C6 write coordinator requires that no restriction refuses the operation, the
 `CHECKPOINT_AXI_READ_ONLY` overrides configured write permission.
 The guide sets no maximum on `entityIds`, `eventIds` or `listItemIds` (pages 28-29, 42-43, 97-98), so there is no target count limit.
 The target list is capped at 64 KiB because `--ids` and `--confirm` each carry every target and Linux caps one argument at 128 KiB.
-The guide's 18 November 2026 revision adds rate limits of 20 requests per second, 300 per minute, 1200 per 5 minutes and 10000 per hour (page 9), which together with the 60-second budget bound each run.
-The mutation request budget is four plus two per target, covering authentication, one re-exchange, an initial and a final read of every target and the single send.
+The guide's 18 November 2026 revision adds rate limits of 20 requests per second, 300 per minute, 1200 per 5 minutes and 10000 per hour (page 9).
+Every session waits so that it never sends more than 20 requests in one second or 300 in one minute, honouring `Retry-After` within the 60-second budget.
+The limits across separate runs cannot be tracked by one process, so callers pace repeated runs themselves.
+The mutation request budget is three plus two per target plus spare requests for 429 retries, the larger of ten or one per five targets.
+It covers authentication, one re-exchange, an initial and a final read of every target and the single send, so about 140 targets fit in one run.
+The gateway records the one fact that decides an ambiguous outcome, whether the mutating request was handed to the network.
+Any failure before that point keeps its code, reports `outcome: NOT_SENT` and is journaled `NOT_SENT`.
 Ambiguous outcomes report `OUTCOME_UNKNOWN` and are never replayed.
 The guide documents no 401 or 403 answer for write routes, so an HTTP error to a write stays `OUTCOME_UNKNOWN` with its `vendorStatus` rather than a definite failure.
 `inventory/commands.json` labels every command `read`, `write` or `local`, and each command's `--help` shows the same `effect`.

@@ -18,7 +18,10 @@ Wildcards never match, and `CHECKPOINT_AXI_READ_ONLY` always wins.
 These rules apply to previews too.
 Supply unique entity IDs, comma-separated without spaces.
 The guide sets no maximum count (pages 28-29), so the tool only caps the ID list at 64 KiB, because `--ids` and `--confirm` each carry every ID and Linux caps one argument at 128 KiB.
-The service's rate limits of 20 requests per second and 300 per minute (page 9) and the 60-second run budget bound how many targets one run can read back.
+The service allows 20 requests per second and 300 per minute (page 9), and write runs keep to both by waiting between requests.
+One run reads every target twice and sends once, so about 140 targets fit in one run.
+Larger batches stop before the send and advise splitting the batch.
+A preview and its execution are separate runs that the service counts together, so wait a minute after previewing a large batch before executing it.
 Previews read each entity, verify its identity and email type, check the available action and show current state.
 An explicit `--dry-run` also previews and cannot combine with `--execute`.
 
@@ -43,6 +46,7 @@ Successful submission returns `outcome: accepted`, `auditId` and per-entity `tas
 Use `checkpoint-axi task show <taskId>` to inspect execution; submission does not establish that an email was changed.
 Action requests never retry, including on 401 or 429, and never follow redirects.
 A disconnected, invalid, incomplete or otherwise unsuccessful acknowledgement returns `OUTCOME_UNKNOWN` with its audit ID.
+A failure before the request reaches the network, such as an exhausted time or request budget, keeps its own error code, says nothing was sent, reports `outcome: NOT_SENT` and records `NOT_SENT` in the journal.
 Read back every target and reconcile the journal before any further action; never replay automatically.
 Write preflights, authentication and the action share the [transport limits](reads.md#doctor-and-transport); read retries also consume that budget.
 Automated write verification is offline and synthetic; live action behavior, auth shape and token lifetime require manual verification.

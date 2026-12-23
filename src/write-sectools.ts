@@ -81,7 +81,7 @@ export async function sectoolsWriteCommand(action: SectoolsAction, kind: string,
   const session = gateway(profile, store.credentials(profile, true), store.redactor, transport, true, mutationRequests(targets.length));
   // No existence/no-op inference is safe without documented response identities.
   // Both coordinator checks retain explicit uncertainty instead of inventing a list preflight.
-  return coordinateWrite({ operation, targets, flags, store, scope: { profile: profile.name, region: profile.region }, checkScope,
+  return coordinateWrite({ operation, targets, flags, store, scope: { profile: profile.name, region: profile.region }, checkScope, sent: session.mutationSent,
     readState: async () => ({ noop: false, state: { targetState: "unverified", responseSchema: "unverified",
       reason: "Existence and no-op detection require live response identity commissioning", ...(data ? { requested: data } : {}) } }),
     send: async (authorization, checkScopeBeforeSend) => ({

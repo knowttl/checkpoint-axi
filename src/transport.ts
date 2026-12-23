@@ -10,6 +10,7 @@ import { responseInvalid } from "./response-invalid.js";
 import type { ResponseDiagnostics } from "./response-diagnostics.js";
 
 export const READ_LIMITS = { requests: 10, rows: 1_000, milliseconds: 60_000, bytes: 8 * 1024 * 1024 } as const;
+export const RATE = { second: 20, minute: 300 } as const;
 export const DOWNLOAD_LIMIT = 50 * 1024 * 1024;
 export type DownloadRequest = { entityId: string; attachmentId?: string; all?: boolean; original?: boolean; scope?: string };
 export type ExceptionPath = `/exceptions/${"whitelist" | "blacklist" | "spam_whitelist"}${"" | `/${string}`}`
@@ -24,6 +25,7 @@ export type ReadRequest =
 export type Page = { records: unknown[]; dataIsArray: boolean; scrollId?: string; total?: number };
 type Dependencies = { agent?: Agent; now?: () => number; wait?: (milliseconds: number) => Promise<unknown>; diagnostics?: ResponseDiagnostics };
 const failure = (code: string, message: string) => new AxiError(message, code, ["Check the selected region and credentials; run checkpoint-axi doctor"]);
+const SPLIT_HINT = "Split the batch into smaller runs of about 140 targets or fewer, because the API allows 300 requests per minute";
 const object = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === "object" && !Array.isArray(value);
 
 // Object/array responseData inconsistency is documented on guide pages 35-37.
@@ -82,20 +84,31 @@ export function gateway(profile: SelectedProfile, credentials: { clientId: strin
   let token: string | undefined;
   let refreshed = false;
   const nextException = new Map<string, number>();
+  const sentAt: number[] = [];
+  let handedOff = false;
+  const exhausted = mutation ? "Write session time budget exhausted" : "Read time budget exhausted";
+  const budget = (code: string, message: string) => mutation ? new AxiError(message, code, [SPLIT_HINT]) : failure(code, message);
   redactor.add(credentials.clientSecret);
   redactor.add(JSON.stringify({ clientId: credentials.clientId, accessKey: credentials.clientSecret }));
 
   async function pause(milliseconds: number) {
-    if (!Number.isFinite(milliseconds) || milliseconds < 0 || now() + milliseconds >= deadline) throw failure("TIME_BUDGET", "Read time budget exhausted");
+    if (!Number.isFinite(milliseconds) || milliseconds < 0 || now() + milliseconds >= deadline) throw budget("TIME_BUDGET", exhausted);
     await wait(milliseconds);
   }
-  async function send(path: string, body?: unknown, bearer?: string, method = body === undefined ? "GET" : "POST", allowEmpty = false, binary = false, scopes?: string) {
+  async function send(path: string, body?: unknown, bearer?: string, method = body === undefined ? "GET" : "POST", allowEmpty = false, binary = false, scopes?: string, mutating = false) {
+    if (deadline - now() <= 0) throw budget("TIME_BUDGET", exhausted);
+    if (++requests > (mutation ? Math.max(44, requestLimit) : Math.min(requestLimit, READ_LIMITS.requests))) throw budget("REQUEST_BUDGET", "Request budget exhausted");
+    // Guide page 9: at most 20 requests per second and 300 per minute.
+    const pace = Math.max(sentAt.length >= RATE.second ? sentAt.at(-RATE.second)! + 1_000 - now() : 0, sentAt.length >= RATE.minute ? sentAt.at(-RATE.minute)! + 60_000 - now() : 0);
+    if (pace > 0) await pause(pace);
+    sentAt.push(now());
     const remaining = deadline - now();
-    if (remaining <= 0) throw failure("TIME_BUDGET", "Read time budget exhausted");
-    if (++requests > (mutation ? Math.max(44, requestLimit) : Math.min(requestLimit, READ_LIMITS.requests))) throw failure("REQUEST_BUDGET", "Request budget exhausted");
+    if (remaining <= 0) throw budget("TIME_BUDGET", exhausted);
     const payload = body === undefined ? undefined : JSON.stringify(body);
     if (bearer) redactor.add(`Bearer ${bearer}`);
     return new Promise<{ status: number; retryAfter?: string; value: unknown; sha256?: string }>((resolve, reject) => {
+      // From here on a mutating request may reach the API, so its outcome is unknown unless the answer is definite.
+      if (mutating) handedOff = true;
       const req = request(new URL(path, REGIONS[profile.region]), {
         method, agent: dependencies.agent,
         headers: { "x-av-req-id": randomUUID(), accept: "application/json", ...(bearer ? { authorization: `Bearer ${bearer}` } : {}),
@@ -134,7 +147,7 @@ export function gateway(profile: SelectedProfile, credentials: { clientId: strin
           resolve({ status, value });
         });
       });
-      const timer = setTimeout(() => req.destroy(failure("TIME_BUDGET", "Read time budget exhausted")), remaining);
+      const timer = setTimeout(() => req.destroy(budget("TIME_BUDGET", exhausted)), remaining);
       req.on("error", (error) => {
         clearTimeout(timer);
         reject(error instanceof AxiError ? error : failure("NETWORK_ERROR", "Cannot reach the regional API with verified TLS"));
@@ -175,7 +188,7 @@ export function gateway(profile: SelectedProfile, credentials: { clientId: strin
         continue;
       }
       if (response.status === 401) throw failure("AUTH_FAILED", "API rejected authentication after one re-exchange");
-      if (response.status === 429) throw failure("RATE_LIMITED", "API rate limit remains after two read retries");
+      if (response.status === 429) throw budget("RATE_LIMITED", "API rate limit remains after two read retries");
       if (response.status === 404) throw new AxiError("Requested resource was not found", "NOT_FOUND", ["Check the requested ID"]);
       if (response.status === 422 && query.body === undefined) {
         const id = decodeURIComponent(query.path.slice(query.path.lastIndexOf("/") + 1));
@@ -226,10 +239,11 @@ export function gateway(profile: SelectedProfile, credentials: { clientId: strin
     try {
       const response = await send("/app/hec-api/v1.0/action/entity", { requestData: {
         entityIds: targets, entityActionName: [action], entityActionParam: [""],
-      } }, token);
+      } }, token, "POST", false, false, undefined, true);
       if (response.status < 200 || response.status >= 300) throw Object.assign(new Error("Action response requires reconciliation"), { vendorStatus: response.status });
       return decodePage(response.value);
     } catch (cause) {
+      if (!handedOff) throw cause;
       throw Object.assign(new AxiError("Email action outcome is unknown; never replay automatically", "OUTCOME_UNKNOWN", [
         "Inspect the write journal and read back every target before deciding what to do next",
       ]), { cause });
@@ -243,7 +257,7 @@ export function gateway(profile: SelectedProfile, credentials: { clientId: strin
     await authenticate();
     const response = await send("/app/hec-api/v1.0/action/event", { requestData: {
       eventIds: targets, eventActionName: [action], eventActionParam: [""],
-    } }, token);
+    } }, token, "POST", false, false, undefined, true);
     if (response.status < 200 || response.status >= 300) throw Object.assign(failure("OUTCOME_UNKNOWN", "Event action outcome requires reconciliation; never replay automatically"), { vendorStatus: response.status });
     return decodePage(response.value);
   }
@@ -259,7 +273,7 @@ export function gateway(profile: SelectedProfile, credentials: { clientId: strin
     const path = `/exceptions/${routes[kind]}${action === "create" ? "" : action === "remove" ? `/delete/${encodeURIComponent(target)}` : `/${encodeURIComponent(target)}`}`;
     await spaceException(path);
     checkScopeBeforeSend();
-    const response = await send(`/app/hec-api/v1.0${path}`, action === "remove" ? undefined : { requestData: data }, token, action === "update" ? "PUT" : "POST");
+    const response = await send(`/app/hec-api/v1.0${path}`, action === "remove" ? undefined : { requestData: data }, token, action === "update" ? "PUT" : "POST", false, false, undefined, true);
     if (response.status < 200 || response.status >= 300) throw Object.assign(failure("OUTCOME_UNKNOWN", "Exception write acknowledgement requires reconciliation; never replay automatically"), { vendorStatus: response.status });
     if (!object(response.value) || !object(response.value.responseEnvelope)
       || ![0, "0", 200, "200", ...(action === "remove" ? [204, "204"] : [])].includes(response.value.responseEnvelope.responseCode as number | string)) {
@@ -288,7 +302,7 @@ export function gateway(profile: SelectedProfile, credentials: { clientId: strin
     await spaceException(path);
     checkScopeBeforeSend();
     const response = await send(`/app/hec-api/v1.0${path}`, kind === "click-time" && action === "remove" ? undefined : { requestData: data },
-      token, action === "update" ? "PUT" : "POST", true);
+      token, action === "update" ? "PUT" : "POST", true, false, undefined, true);
     if (response.status < 200 || response.status >= 300) throw Object.assign(failure("OUTCOME_UNKNOWN", "Exception write status requires reconciliation; never replay automatically"), { vendorStatus: response.status });
     if (object(response.value) && Object.hasOwn(response.value, "responseEnvelope")
       && (!object(response.value.responseEnvelope) || ![0, "0", 200, "200", 204, "204"].includes(response.value.responseEnvelope.responseCode as string | number))) {
@@ -296,5 +310,5 @@ export function gateway(profile: SelectedProfile, credentials: { clientId: strin
     }
     return response.value;
   }
-  return { authenticate, read, download, emailAction, eventAction, exceptionWrite, sectoolsWrite };
+  return { authenticate, read, download, emailAction, eventAction, exceptionWrite, sectoolsWrite, mutationSent: () => handedOff };
 }
