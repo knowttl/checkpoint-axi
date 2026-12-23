@@ -142,7 +142,13 @@ export const catalogue = {
     examples: ["checkpoint-axi config path", "checkpoint-axi config path --fields config"] },
 } as const;
 
+export type CommandEffect = "read" | "write" | "local";
+const localCommands = new Set(["setup hooks", "auth status", "profile list", "config path"]);
+const readCommands = new Set(["email download", "attachment download", "attachment download-all", "exception list", "exception show", "event list", "event show", "task show", "email search", "email show", "doctor", "home"]);
+/** Every command outside the known read and local sets is a write, so a new command is never labelled a read by default. */
+export function commandEffect(command: string): CommandEffect { return localCommands.has(command) ? "local" : readCommands.has(command) ? "read" : "write"; }
+
 export function help(): Record<string, unknown> {
-  return { description: DESCRIPTION, commands: Object.fromEntries(Object.entries(catalogue).map(([name, entry]) => [name, entry.description])),
+  return { description: DESCRIPTION, commands: Object.fromEntries(Object.entries(catalogue).map(([name, entry]) => [name, entry.description])), effects: Object.fromEntries(Object.keys(catalogue).map((name) => [name, commandEffect(name)])),
     flags: common, version: "-v, -V, --version: print the bare version", examples: catalogue.home.examples };
 }

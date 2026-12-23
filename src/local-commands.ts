@@ -1,7 +1,7 @@
 import { AxiError } from "axi-sdk-js";
 import { homedir } from "node:os";
 import { resolve } from "node:path";
-import { catalogue, DESCRIPTION, help, LIST_ROW_FIELDS, SETUP_GUIDANCE } from "./catalogue.js";
+import { catalogue, commandEffect, DESCRIPTION, help, LIST_ROW_FIELDS, SETUP_GUIDANCE } from "./catalogue.js";
 import { credentialStore } from "./profiles.js";
 import { doctor } from "./doctor.js";
 import { readCommand } from "./reads.js";
@@ -44,7 +44,7 @@ export async function localCommand(argv: string[], store: ReturnType<typeof cred
       flags.set(flag, value!);
     }
   }
-  if (flags.has("--help")) return { command: name, ...entry };
+  if (flags.has("--help")) return { command: name, effect: commandEffect(name), ...entry };
   const available = isException ? name === "exception list" ? ["exceptions", "count", "total", "complete", "reason", "responseSchema", "help"] : ["exception", "responseSchema"]
     : name === "email search" || name === "event list" ? [name === "event list" ? "events" : "emails", "count", "total", "complete", "reason", "cursor", "expansion", "help"] : name.endsWith(" show") ? [name.split(" ")[0]!]
     : name === "doctor" ? ["region", "saas", "checks", "pass", "help"] : name === "auth status" ? ["profile", "source", "region", "origin", "saas", "clientSecret", "readOnly"]
