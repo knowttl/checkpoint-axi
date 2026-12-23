@@ -15,7 +15,7 @@ export async function downloadCommand(name: string, entityId: string | undefined
   }
   store.readOnly();
   const profile = store.select(store.load(flags.get("--config"), true).config, flags.get("--profile"));
-  if (!profile.downloads.allow) throw new AxiError("Downloads are disabled", "DOWNLOADS_DISABLED", ["Enable downloads.allow in the selected file profile"]);
+  if (!store.access(profile).downloads) throw new AxiError("Downloads are disabled", "DOWNLOADS_DISABLED", ["downloads.allow is false in the selected profile. Remove it or set it to true"]);
   const path = resolve(out);
   let fd: number;
   try {

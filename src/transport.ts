@@ -92,7 +92,7 @@ export function gateway(profile: SelectedProfile, credentials: { clientId: strin
   async function send(path: string, body?: unknown, bearer?: string, method = body === undefined ? "GET" : "POST", allowEmpty = false, binary = false, scopes?: string) {
     const remaining = deadline - now();
     if (remaining <= 0) throw failure("TIME_BUDGET", "Read time budget exhausted");
-    if (++requests > (mutation ? 44 : Math.min(requestLimit, READ_LIMITS.requests))) throw failure("REQUEST_BUDGET", "Request budget exhausted");
+    if (++requests > (mutation ? Math.max(44, requestLimit) : Math.min(requestLimit, READ_LIMITS.requests))) throw failure("REQUEST_BUDGET", "Request budget exhausted");
     const payload = body === undefined ? undefined : JSON.stringify(body);
     if (bearer) redactor.add(`Bearer ${bearer}`);
     return new Promise<{ status: number; retryAfter?: string; value: unknown; sha256?: string }>((resolve, reject) => {
@@ -186,7 +186,7 @@ export function gateway(profile: SelectedProfile, credentials: { clientId: strin
     }
   }
   async function download(query: DownloadRequest): Promise<{ content: Buffer; sha256: string }> {
-    if (!profile.downloads.allow) throw failure("DOWNLOADS_DISABLED", "Enable downloads.allow in the selected file profile");
+    if (profile.downloads?.allow === false) throw failure("DOWNLOADS_DISABLED", "downloads.allow is false in the selected profile. Remove it or set it to true");
     const validId = (value: string) => /^[A-Za-z0-9_-]{1,256}$/.test(value);
     if (!validId(query.entityId) || query.attachmentId !== undefined && !validId(query.attachmentId)
       || query.all && query.attachmentId !== undefined || (query.all || query.attachmentId !== undefined) && query.original !== undefined

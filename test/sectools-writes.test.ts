@@ -115,7 +115,7 @@ test.each([
   ["exception", "update", "anomaly", item], ["exception", "update", "click-time"],
   ["exception", "remove-items", "anomaly", "--ids", item], ["exception", "remove-items", "click-time"],
   ["exception", "remove-items", "click-time", "--ids", `${item},${item}`],
-  ["exception", "remove-items", "click-time", "--ids", Array.from({ length: 21 }, (_, i) => `synthetic-item-${i}`).join(",")],
+  ["exception", "remove-items", "click-time", "--ids", Array.from({ length: 300 }, (_, i) => `synthetic-item-${"x".repeat(240)}-${i}`).join(",")],
   ["exception", "remove", "click-time", "../escape"], ["exception", "remove", "anomaly", item, "--input", "/absolute/rule.json"],
 ])("invalid C9 command fails before config: %j", async (...args) => {
   const cli = await setup();

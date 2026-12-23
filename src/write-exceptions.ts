@@ -6,7 +6,7 @@ import { exceptionFamilies } from "./exceptions.js";
 import { readPrivateFile } from "./private-file.js";
 import type { credentialStore } from "./profiles.js";
 import { gateway, READ_LIMITS, type ExceptionPath } from "./transport.js";
-import { coordinateWrite } from "./writes.js";
+import { coordinateWrite, requireWriteScope } from "./writes.js";
 import { sectoolsWriteCommand, type SectoolsAction } from "./write-sectools.js";
 
 // Request parameter tables, not the contradictory string-boolean samples: guide pp.62-66, 76-80.
@@ -57,8 +57,7 @@ export async function exceptionWriteCommand(name: `exception ${SectoolsAction}`,
   store.readOnly();
   const profile = store.select(store.load(flags.get("--config"), true).config, flags.get("--profile"));
   const checkScope = () => {
-    if (store.readOnly() || !profile.writes.allowWrites) fail("WRITES_DISABLED", "Writes are disabled for the selected profile");
-    if (!profile.writes.operations.includes(operation)) fail("OPERATION_NOT_WRITABLE", "Operation is outside the selected profile's exact write scope");
+    requireWriteScope(store, profile, operation);
     const fresh = store.select(store.load(flags.get("--config"), true).config, flags.get("--profile"));
     if (JSON.stringify(fresh) !== JSON.stringify(profile)) fail("CONFIG_CHANGED", "Profile changed during the write; nothing was sent");
   };

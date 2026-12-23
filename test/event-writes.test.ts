@@ -43,7 +43,7 @@ async function setup(handler?: Parameters<typeof fakeGateway>[0]) {
 test.each([
   [], ["--ids", "synthetic-event-1"], ["--name", "dismiss"], ["--ids", "a,a", "--name", "dismiss"],
   ["--ids", "../escape", "--name", "dismiss"], ["--ids", "a", "--name", "../escape"],
-  ["--ids", Array.from({ length: 21 }, (_, i) => `synthetic-event-${i}`).join(","), "--name", "dismiss"],
+  ["--ids", Array.from({ length: 300 }, (_, i) => `synthetic-event-${"x".repeat(240)}-${i}`).join(","), "--name", "dismiss"],
   [...preview, "--execute", "--dry-run"], [...preview, "--param", "High"],
 ])("invalid event action input is rejected before configuration: %j", async (...args) => {
   const cli = await setup();

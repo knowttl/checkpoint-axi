@@ -62,7 +62,7 @@ With --all, list pages can consume the entire request budget before any detail i
 Expansion never downloads files, invokes available actions or changes remote state.
 Use --full for strings truncated at 500 characters and --fields for top-level output projection.
 Cursor strings are never truncated; secret-derived strings are redacted before previews.
-Downloads require file-profile downloads.allow and an absolute new --out file, created exclusively with mode 0600 or a protected Windows DACL.
+Downloads are reads, refused only by downloads.allow false, and need an absolute new --out file, created exclusively with mode 0600 or a protected Windows DACL.
 Use email download <entity-id> [--original], attachment download <entity-id> <attachment-id> or attachment download-all <entity-id>, always with --out /absolute/new-file.
 Downloads buffer at most 50 MiB per response, require a valid matching x-av-sha256 and sync verified bytes to disk; failures remove the new output.
 Only path, size and sha256 are printed; binary content never enters stdout and server filenames are ignored.
@@ -101,12 +101,12 @@ All live-only facts remain unverified, including token response shape and lifeti
 
 | Command | Purpose |
 |---|---|
-| `npx -y @knowttl/checkpoint-axi attachment download` | Download one attachment to a new private file with profile opt-in, a 50 MiB cap and verified x-av-sha256; scope behavior is unverified (guide pages 133-135) |
-| `npx -y @knowttl/checkpoint-axi attachment download-all` | Download available attachments as a ZIP to a new private file with opt-in, a 50 MiB cap and mandatory SHA-256 verification; ZIP hash availability and scopes are unverified; HTTP 200 may contain only some attachments (guide pages 135-137) |
+| `npx -y @knowttl/checkpoint-axi attachment download` | Download one attachment to a new private file, refused only by downloads.allow false, with a 50 MiB cap and verified x-av-sha256; scope behavior is unverified (guide pages 133-135) |
+| `npx -y @knowttl/checkpoint-axi attachment download-all` | Download available attachments as a ZIP to a new private file, refused only by downloads.allow false, with a 50 MiB cap and mandatory SHA-256 verification; ZIP hash availability and scopes are unverified; HTTP 200 may contain only some attachments (guide pages 135-137) |
 | `npx -y @knowttl/checkpoint-axi auth status` | Validate the selected local profile and secret source without API calls |
 | `npx -y @knowttl/checkpoint-axi config path` | Show config and state paths without reading files; --profile does not affect paths |
 | `npx -y @knowttl/checkpoint-axi doctor` | Check regional API authentication and one bounded email search without printing tenant data |
-| `npx -y @knowttl/checkpoint-axi email download` | Download an email to a new private file with profile opt-in, a 50 MiB cap and mandatory SHA-256 verification; scopes and email hash availability are unverified (guide pages 131-132) |
+| `npx -y @knowttl/checkpoint-axi email download` | Download an email to a new private file, refused only by downloads.allow false, with a 50 MiB cap and mandatory SHA-256 verification; scopes and email hash availability are unverified (guide pages 131-132) |
 | `npx -y @knowttl/checkpoint-axi email quarantine` | Preview or request asynchronous email quarantine through the gated write coordinator (guide pages 28-30) |
 | `npx -y @knowttl/checkpoint-axi email restore` | Preview or request asynchronous email restore through the gated write coordinator (guide pages 28-30) |
 | `npx -y @knowttl/checkpoint-axi email search` | Search emails with a bounded date window and scroll continuation (API guide pages 18-27) |
@@ -118,7 +118,7 @@ All live-only facts remain unverified, including token response shape and lifeti
 | `npx -y @knowttl/checkpoint-axi exception create` | Preview or create one exception of any kind; anomaly/click-time/malware/url/dlp response identities are unverified (guide pages 61-64, 75-78, 84-85, 91-93, 102-105, 113-116, 123-126) |
 | `npx -y @knowttl/checkpoint-axi exception list` | List bounded exceptions for phishing-allow, phishing-block, spam-allow, anomaly, click-time, malware, url or dlp (guide pages 49-123) |
 | `npx -y @knowttl/checkpoint-axi exception remove` | Preview or remove one phishing/spam/anomaly/click-time exception by ID; malware/url/dlp refuse ENDPOINT_UNVERIFIED before authentication (guide pages 67-69, 81-82, 85-87, 98-99, 108-110, 119-120, 129-131) |
-| `npx -y @knowttl/checkpoint-axi exception remove-items` | Preview or remove 1-20 click-time items by caller-supplied IDs; existence is unverified (guide pages 97-98) |
+| `npx -y @knowttl/checkpoint-axi exception remove-items` | Preview or remove click-time items by caller-supplied IDs; existence is unverified (guide pages 97-98) |
 | `npx -y @knowttl/checkpoint-axi exception show` | Show an exception by kind and ID/value; anomaly refuses ENDPOINT_UNVERIFIED pending commissioning (guide pages 52-123) |
 | `npx -y @knowttl/checkpoint-axi exception update` | Preview or replace one exception; phishing/spam/click-time require an ID; malware/url/dlp identify it in --input without an ID; anomaly unsupported (guide pages 64-67, 78-81, 94-96, 105-107, 116-117, 126-127) |
 | `npx -y @knowttl/checkpoint-axi home` | Show up to five emails and events from the last 24 hours; --offline reads local profile status only |

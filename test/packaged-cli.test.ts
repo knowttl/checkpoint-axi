@@ -338,7 +338,7 @@ test("installed profile status is offline and never exposes secret source detail
   writeFileSync(config, readFileSync(new URL("./fixtures/profile.json", import.meta.url)), { mode: 0o600 });
   const result = cli(["auth", "status"], { CHECKPOINT_AXI_CONFIG: config, SYNTHETIC_SECRET: "synthetic-packaged-secret" });
   expect(result.status, result.stdout + result.stderr).toBe(0);
-  expect(decode(result.stdout)).toMatchObject({ profile: "example", region: "eu", clientSecret: "env", readOnly: true });
+  expect(decode(result.stdout)).toMatchObject({ profile: "example", region: "eu", clientSecret: "env", readOnly: false });
   expect(result.stdout + result.stderr).not.toMatch(/synthetic-packaged-secret|SYNTHETIC_SECRET|synthetic-client/);
 });
 

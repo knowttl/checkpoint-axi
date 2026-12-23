@@ -58,7 +58,7 @@ test.each([
 
 test.each([
   [], ["--ids", ""], ["--ids", "a,a"], ["--ids", "../escape"], ["--ids", "a, b"],
-  ["--ids", Array.from({ length: 21 }, (_, i) => `synthetic-email-${i}`).join(",")],
+  ["--ids", Array.from({ length: 300 }, (_, i) => `synthetic-email-${"x".repeat(240)}-${i}`).join(",")],
   ["--ids", "a", "--execute", "--dry-run"], ["--ids", "a", "--execut"],
 ])("invalid write input is rejected before configuration: %j", async (...args) => {
   const cli = await setup();

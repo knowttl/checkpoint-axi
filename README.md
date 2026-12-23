@@ -106,13 +106,16 @@ The [coverage ledger](docs/design.md#api-coverage-ledger) records documented rou
 
 ## Safety
 
-Read-only by default: file profiles must explicitly enable `writes.allowWrites` and each exact operation.
-Previews also require these permissions; no wildcard or environment-only profile grants writes.
+checkpoint-axi acts for the API client it is given, so the client's own permissions in the tenant decide what a read or write may do.
+With no setting, file profiles and environment profiles allow reads, downloads and writes.
+`CHECKPOINT_AXI_READ_ONLY=1` or `true` refuses every write and always wins, and invalid values fail closed.
+The profile's `writes` object only restricts: `allowWrites: false` refuses writes, an `operations` list allows only the exact operations it names, and an empty list allows none.
+Wildcards never match, and previews follow the same rules.
 Execution requires `--execute` and the preview's exact `--confirm`, with durable redacted intent before one send.
-`CHECKPOINT_AXI_READ_ONLY=1` overrides write permission; invalid values fail closed.
-There is no `CHECKPOINT_AXI_ALLOW_*` environment gate.
-Ambiguous outcomes are never retried; reconcile using reads before requesting another action.
-Downloads separately require file-profile `downloads.allow`, a new private output file and verified SHA-256.
+Ambiguous outcomes are never retried, so reconcile using reads before requesting another action.
+Downloads read from the API and save one new private output file with verified SHA-256, and `downloads.allow: false` is the only setting that refuses them.
+The API returns no secrets other than the tool's own access token, which is never shown, so there is no setting to show vendor secrets.
+Operations marked `ENDPOINT_UNVERIFIED` stay refused because their requests are unproven, not because of a permission.
 Secrets use environment/file SecretRefs, never inline config values or argv; tokens stay in memory.
 Only seven fixed public regional gateways are allowed, with verified TLS and no redirects.
 See [write gates and reconciliation](docs/writes.md), [download safety](docs/downloads.md) and [profile permissions](docs/configuration.md#write-and-download-permissions).
@@ -141,7 +144,7 @@ File metadata never mixes with environment-profile fields; SecretRefs may explic
 | `CHECKPOINT_AXI_CLIENT_SECRET` | Environment secret source | Default SecretRef; required for env profile |
 | `CHECKPOINT_AXI_SAAS` | Environment-profile SaaS application name, not a URL; see [SaaS and scope](docs/configuration.md#saas-and-scope) for selection and format | `office365_emails` (Microsoft 365 email) |
 | `CHECKPOINT_AXI_SCOPE` | Environment-profile download scope; see [SaaS and scope](docs/configuration.md#saas-and-scope) for values and [download requirements](docs/downloads.md) for usage and permission limits | Unset |
-| `CHECKPOINT_AXI_READ_ONLY` | Force read-only: `1`/`true`; `0`/`false` releases override | Unset |
+| `CHECKPOINT_AXI_READ_ONLY` | `1`/`true` refuses every write, `0`/`false` adds no restriction | Unset |
 | `CHECKPOINT_AXI_WRITE_LOG` | Write journal path | State directory's `writes.log`; blank uses default |
 | `XDG_CONFIG_HOME` | Absolute config base on Linux/macOS | `~/.config` |
 | `XDG_STATE_HOME` | Absolute state base on Linux/macOS | `~/.local/state` |

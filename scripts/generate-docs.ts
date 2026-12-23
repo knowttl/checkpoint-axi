@@ -84,7 +84,7 @@ Email show <id> includes payload, verdicts, actions taken and available actions 
 ${DETAIL_EXPANSION_GUIDANCE}
 Use --full for strings truncated at 500 characters and --fields for top-level output projection.
 Cursor strings are never truncated; secret-derived strings are redacted before previews.
-Downloads require file-profile downloads.allow and an absolute new --out file, created exclusively with mode 0600 or a protected Windows DACL.
+Downloads are reads, refused only by downloads.allow false, and need an absolute new --out file, created exclusively with mode 0600 or a protected Windows DACL.
 Use email download <entity-id> [--original], attachment download <entity-id> <attachment-id> or attachment download-all <entity-id>, always with --out /absolute/new-file.
 Downloads buffer at most 50 MiB per response, require a valid matching x-av-sha256 and sync verified bytes to disk; failures remove the new output.
 Only path, size and sha256 are printed; binary content never enters stdout and server filenames are ignored.
@@ -122,10 +122,11 @@ const agentGuide = `${generated}
 # Investigation agent guide
 
 Start with these reads; use command help only to recover from a failed command or inspect an unfamiliar selector.
-Examples assume an installed checkpoint-axi and an operator-provisioned read-only profile (the repository tests use synthetic credentials and a fake gateway).
+Examples assume an installed checkpoint-axi and an operator-provisioned profile (the repository tests use synthetic credentials and a fake gateway).
 Without a global install, replace checkpoint-axi with npx -y @knowttl/checkpoint-axi.
 Never pass credentials in argv; use environment/file SecretRefs as described in [configuration](configuration.md).
-Force read-only with CHECKPOINT_AXI_READ_ONLY=1; this overrides profile write permissions.
+With no setting, a profile allows reads, downloads and writes that the API client may make.
+Set CHECKPOINT_AXI_READ_ONLY=1 for investigations, because it refuses every write whatever the profile says.
 Live API contracts remain uncommissioned; fixture success does not establish live compatibility.
 
 ## Read commands and examples
@@ -214,8 +215,8 @@ Use the failing leaf's help to correct syntax; do not run a help sweep before in
 Reviewed read allowlist: home (also no arguments), config path, profile list, auth status, doctor, email search, email show, event list, event show, task show, exception list, exception show (except unsupported anomaly detail).
 These commands never mutate remote state or save downloaded files; API authentication exchanges tokens held only in memory.
 Exclude email quarantine/restore, event action and every exception create/update/remove/remove-items/clear command, including previews and --specific creates, from an investigation read allowlist.
-Writes require exact profile operation scope, preview, --execute, exact --confirm and durable redacted intent; forced read-only always wins.
-Email download and attachment download/download-all write local files and require separate download opt-in; they are outside the read allowlist.
+Writes require preview, --execute, exact --confirm and durable redacted intent, and forced read-only, allowWrites false or an operations list without the operation refuses them.
+Email download and attachment download/download-all write local files, so they are outside the read allowlist, and downloads.allow false refuses them.
 See [write safety](writes.md) and [download safety](downloads.md) before requesting them.
 
 ## Failure recovery

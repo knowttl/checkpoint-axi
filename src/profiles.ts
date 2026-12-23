@@ -23,9 +23,8 @@ function schema(platform: NodeJS.Platform) {
     clientSecret: secretRef.default({ env: "CHECKPOINT_AXI_CLIENT_SECRET" }),
     saas: saasName.default("office365_emails"),
     scope: nonempty.optional(),
-    downloads: z.strictObject({ allow: z.boolean() }).default({ allow: false }),
-    writes: z.strictObject({ allowWrites: z.boolean(), operations: z.array(z.string().regex(/^[a-z][A-Za-z0-9_.-]*$/)) })
-      .default({ allowWrites: false, operations: [] }),
+    downloads: z.strictObject({ allow: z.boolean() }).optional(),
+    writes: z.strictObject({ allowWrites: z.boolean().optional(), operations: z.array(z.string().regex(/^[a-z][A-Za-z0-9_.-]*$/)).optional() }).optional(),
   });
   return z.strictObject({ version: z.literal(1), defaultProfile: profileName.optional(), profiles: z.record(profileName, profile) })
     .refine((config) => config.defaultProfile === undefined || Object.hasOwn(config.profiles, config.defaultProfile));
@@ -89,7 +88,7 @@ export function credentialStore(options: CredentialContext = {}, redactor = new 
       }
       return { region: env.CHECKPOINT_AXI_REGION as Profile["region"], clientId: env.CHECKPOINT_AXI_CLIENT_ID.trim(),
         clientSecret: { env: "CHECKPOINT_AXI_CLIENT_SECRET" }, saas: env.CHECKPOINT_AXI_SAAS?.trim() ?? "office365_emails", scope: env.CHECKPOINT_AXI_SCOPE?.trim(),
-        downloads: { allow: false }, writes: { allowWrites: false, operations: [] }, name: "env", source: "env-profile" };
+        name: "env", source: "env-profile" };
     }
     const names = Object.keys(config.profiles);
     const name = selected ?? config.defaultProfile ?? (names.length === 1 ? names[0] : undefined);
@@ -110,12 +109,13 @@ export function credentialStore(options: CredentialContext = {}, redactor = new 
     return { clientId: profile.clientId, clientSecret: value };
   }
   function status(explicit?: string, flag?: string) {
-    const forced = readOnly();
+    readOnly();
     const loaded = load(explicit, true);
     const profile = select(loaded.config, flag);
+    const granted = access(profile);
     credentials(profile, true);
     return { profile: profile.name, source: profile.source, region: profile.region, origin: REGIONS[profile.region], saas: profile.saas,
-      clientSecret: "env" in profile.clientSecret ? "env" : "file", readOnly: forced || !profile.writes.allowWrites || profile.writes.operations.length === 0 };
+      clientSecret: "env" in profile.clientSecret ? "env" : "file", readOnly: !granted.writes || granted.operations?.length === 0 };
   }
   function list(explicit?: string) {
     readOnly();
@@ -123,5 +123,13 @@ export function credentialStore(options: CredentialContext = {}, redactor = new 
     return { profiles: Object.entries(loaded.config.profiles).map(([name, profile]) => ({ name, region: profile.region, default: name === loaded.config.defaultProfile })),
       count: Object.keys(loaded.config.profiles).length, config: loaded.path };
   }
-  return { configPath, statePath: () => toolDirectory("state", env, platform, home), writeLogPath: () => env.CHECKPOINT_AXI_WRITE_LOG?.trim() || join(toolDirectory("state", env, platform, home), "writes.log"), readOnly, load, select, credentials, status, list, redactor };
+  const access = (profile: SelectedProfile) => profileAccess(profile, readOnly());
+  return { access, configPath, statePath: () => toolDirectory("state", env, platform, home), writeLogPath: () => env.CHECKPOINT_AXI_WRITE_LOG?.trim() || join(toolDirectory("state", env, platform, home), "writes.log"), readOnly, load, select, credentials, status, list, redactor };
+}
+
+export type Access = { writes: boolean; operations?: readonly string[]; downloads: boolean; forcedReadOnly: boolean };
+/** No setting allows reads, downloads and writes; settings that are present only restrict, and forced read-only refuses every write. */
+export function profileAccess(profile: SelectedProfile, forcedReadOnly: boolean): Access {
+  return { writes: !forcedReadOnly && profile.writes?.allowWrites !== false, ...(profile.writes?.operations ? { operations: profile.writes.operations } : {}),
+    downloads: profile.downloads?.allow !== false, forcedReadOnly };
 }
