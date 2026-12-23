@@ -61,6 +61,7 @@ Do not add agent co-author trailers automatically.
 The package version, release manifest, changelog and tags record released versions.
 Release-please prepares subsequent versions from conventional commits without a one-time `release-as` override.
 The only hosted workflow is `release-please.yml`; pull-request test workflows are deliberately absent.
-Release publication runs build, lint, offline tests and metadata checks, then publishes a verified tarball with npm OIDC trusted publishing and provenance.
+Release publication only installs, builds, packs and publishes the tarball with npm OIDC trusted publishing and provenance.
+It runs no lint, tests or metadata checks, so the merge gate above is the only verification of a released commit.
 No npm publishing token is used.
 Do not hand-edit the changelog or generated release artifacts.
