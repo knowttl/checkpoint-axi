@@ -1,10 +1,9 @@
-import { AxiError, computeCodexConfigUpdate } from "axi-sdk-js";
+import { AxiError } from "axi-sdk-js";
 import { accessSync, constants, mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { delimiter, dirname, isAbsolute, join } from "node:path";
 import { homedir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { isDeepStrictEqual } from "node:util";
-import { parse } from "@iarna/toml";
 
 type Hook = { command?: string; args?: string[]; [key: string]: unknown };
 
@@ -36,7 +35,6 @@ export function setupHooks(): Record<string, unknown> {
   const integrations = {
     claude: join(claudeHome, "settings.json"),
     codex: join(codexHome, "hooks.json"),
-    codexFeature: join(codexHome, "config.toml"),
     opencode: join(process.env.XDG_CONFIG_HOME || join(home, ".config"), "opencode/plugins/axi-checkpoint-axi-hook.js"),
   };
   const failures: string[] = [];
@@ -49,12 +47,6 @@ export function setupHooks(): Record<string, unknown> {
       if (agent === "opencode") {
         if (current && !current.startsWith("// checkpoint-axi managed session plugin\n")) throw new Error("Unmanaged plugin");
         next = openCodePlugin(executable, args);
-      } else if (agent === "codexFeature") {
-        const parsed = parse(current);
-        const features = parsed.features;
-        if (features !== undefined && (!features || typeof features !== "object" || Array.isArray(features))) throw new Error("Invalid features table");
-        next = computeCodexConfigUpdate(current)[0];
-        if (!isDeepStrictEqual(parse(next), { ...parsed, features: { ...(features as Record<string, unknown> | undefined), hooks: true } })) throw new Error("Cannot safely update features table");
       } else {
         const settings = current ? JSON.parse(current) : {};
         if (!settings || typeof settings !== "object" || Array.isArray(settings)

@@ -46,7 +46,6 @@
     "identifiers:check": "node scripts/check-identifiers.ts"
   },
   "dependencies": {
-    "@iarna/toml": "2.2.5",
     "@toon-format/toon": "2.3.1",
     "axi-sdk-js": "0.1.13",
     "zod": "4.3.6"

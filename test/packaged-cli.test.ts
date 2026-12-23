@@ -5,7 +5,6 @@ import { delimiter, dirname, join, resolve } from "node:path";
 import { performance } from "node:perf_hooks";
 import { fileURLToPath } from "node:url";
 import { decode } from "@toon-format/toon";
-import { parse } from "@iarna/toml";
 import { afterAll, beforeAll, expect, test, vi } from "vitest";
 
 // Each test starts several processes, which can take longer than the 5 second default on a busy machine.
@@ -22,7 +21,7 @@ beforeAll(() => {
   const [metadata] = JSON.parse(packed.stdout) as { filename: string; version: string }[];
   version = metadata!.version;
   const tarballs = [join(directory, metadata!.filename)];
-  for (const dependency of ["axi-sdk-js", "@toon-format/toon", "zod", "@iarna/toml"]) {
+  for (const dependency of ["axi-sdk-js", "@toon-format/toon", "zod"]) {
     // Copy first to break pnpm hardlinks before repacking for offline installation.
     const source = join(directory, "dependencies", dependency);
     cpSync(realpathSync(resolve("node_modules", dependency)), source, { recursive: true });
@@ -105,14 +104,12 @@ test("opt-in packaged setup preserves settings, repeats without writes and repai
   mkdirSync(join(home, ".codex"), { recursive: true });
   const settings = join(home, ".claude/settings.json");
   const codex = join(home, ".codex/hooks.json");
-  const feature = join(home, ".codex/config.toml");
   const plugin = join(home, ".config/opencode/plugins/axi-checkpoint-axi-hook.js");
   const unrelated = { permissions: { allow: ["Read"] }, hooks: { SessionStart: [{ hooks: [{ type: "command", command: "other-tool" }] }] } };
   const previous = { ...unrelated, hooks: { SessionStart: [...unrelated.hooks.SessionStart,
     { hooks: [{ type: "command", command: "checkpoint-axi-hook missing-installation" }] }] } };
   writeFileSync(settings, JSON.stringify(previous));
   writeFileSync(codex, JSON.stringify(previous));
-  writeFileSync(feature, 'model = "example"\n[features]\nhooks = false\nother = true\n');
   const env = { HOME: home, USERPROFILE: home };
   expect(cli(["home", "--offline"], env).status).toBe(0);
   expect(readFileSync(settings, "utf8")).toBe(JSON.stringify(previous));
@@ -129,10 +126,9 @@ test("opt-in packaged setup preserves settings, repeats without writes and repai
     expect(executed.status, executed.stdout + executed.stderr).toBe(0);
     expect(decode(executed.stdout)).toMatchObject({ status: "not configured" });
   }
-  expect(readFileSync(feature, "utf8")).toBe('model = "example"\n[features]\nhooks = true\nother = true\n');
-  const before = [settings, codex, feature, plugin].map((path) => statSync(path).mtimeMs);
+  const before = [settings, codex, plugin].map((path) => statSync(path).mtimeMs);
   expect(cli(["setup", "hooks"], env, originalEntry).status).toBe(0);
-  expect([settings, codex, feature, plugin].map((path) => statSync(path).mtimeMs)).toEqual(before);
+  expect([settings, codex, plugin].map((path) => statSync(path).mtimeMs)).toEqual(before);
   const moved = copyPackage("relocated-package");
   const repaired = cli(["setup", "hooks"], env, join(moved, "bin/checkpoint-axi.js"));
   expect(repaired.status, repaired.stdout + repaired.stderr).toBe(0);
@@ -160,7 +156,6 @@ test("packaged setup honors active agent configuration directories", async () =>
     expect(executed.status, executed.stdout + executed.stderr).toBe(0);
     expect(decode(executed.stdout)).toMatchObject({ status: "not configured" });
   }
-  expect(parse(readFileSync(join(codexHome, "config.toml"), "utf8"))).toEqual({ features: { hooks: true } });
   await expectPluginContext(join(configHome, "opencode/plugins/axi-checkpoint-axi-hook.js"), home);
   for (const name of [".claude", ".codex", ".config"]) expect(existsSync(join(home, name))).toBe(false);
 });
@@ -200,7 +195,7 @@ test.each([".claude/settings.json", ".codex/hooks.json"])("setup preserves marke
   }
 });
 
-test.each([".claude/settings.json", ".codex/hooks.json", ".codex/config.toml", ".config/opencode/plugins/axi-checkpoint-axi-hook.js"])("packaged setup reports a failed target without replacing it: %s", (relative) => {
+test.each([".claude/settings.json", ".codex/hooks.json", ".config/opencode/plugins/axi-checkpoint-axi-hook.js"])("packaged setup reports a failed target without replacing it: %s", (relative) => {
   const home = mkdtempSync(join(directory, "failed-hook-"));
   const target = join(home, relative);
   mkdirSync(target, { recursive: true });
@@ -283,7 +278,6 @@ test.skipIf(process.platform === "win32")("matching PATH hooks survive relocatio
 test.each([
   [".claude/settings.json", '{"permissions":{"allow":["Read"]},"hooks":{"SessionStart":{}}}'],
   [".codex/hooks.json", '{"hooks":'],
-  [".codex/config.toml", '[features]\nhooks = "unterminated'],
   [".config/opencode/plugins/axi-checkpoint-axi-hook.js", "export default { custom: true };\n"],
 ])("packaged setup preserves invalid or unmanaged configuration on failure: %s", (relative, contents) => {
   const home = mkdtempSync(join(directory, "invalid-hook-"));
@@ -294,6 +288,20 @@ test.each([
   expect(result.status, result.stdout + result.stderr).toBe(1);
   expect(decode(result.stdout)).toMatchObject({ error: { code: "HOOK_SETUP_FAILED" } });
   expect(readFileSync(target, "utf8")).toBe(contents);
+});
+
+test.each([["missing", undefined], ["existing", 'model = "example"\n[features]\nhooks = false\n']])("packaged setup never creates or edits Codex config.toml: %s", (_name, contents) => {
+  const home = mkdtempSync(join(directory, "codex-config-"));
+  const config = join(home, ".codex/config.toml");
+  if (contents !== undefined) {
+    mkdirSync(dirname(config), { recursive: true });
+    writeFileSync(config, contents);
+  }
+  const result = cli(["setup", "hooks"], { HOME: home, USERPROFILE: home });
+  expect(result.status, result.stdout + result.stderr).toBe(0);
+  expect(existsSync(join(home, ".codex/hooks.json"))).toBe(true);
+  if (contents === undefined) expect(existsSync(config)).toBe(false);
+  else expect(readFileSync(config).equals(Buffer.from(contents))).toBe(true);
 });
 
 test("installed OpenCode plugin injects home context through its supported session interface", async () => {
