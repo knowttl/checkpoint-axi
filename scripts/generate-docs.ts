@@ -73,7 +73,7 @@ Use --saas to override the profile SaaS for doctor, email search or event list; 
 AUTH_SHAPE_UNVERIFIED requires commissioning of the undocumented token response shape (guide page 8).
 For RESPONSE_INVALID recovery and diagnostic fields, see [transport guidance](../../docs/reads.md#doctor-and-transport).
 Tokens stay in memory; verified TLS and the fixed region map are mandatory.
-Read sessions allow at most 10 HTTP requests; write sessions allow at most 44.
+Read sessions allow at most 10 HTTP requests; write sessions allow at least 44, and more for a large batch.
 Both are bounded by 8 MiB of JSON and 60 seconds including auth and read retries; binary downloads have a separate 50 MiB cap per response.
 Email search defaults to 50 compact rows and a 24-hour window; --start-date and --end-date require ISO timestamps with timezones and a positive window of at most 31 days (guide pages 18-27).
 Use --limit <1-1000> or --all, which caps output at 1000 rows within the shared transport budget.
