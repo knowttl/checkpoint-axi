@@ -60,8 +60,12 @@ Do not add agent co-author trailers automatically.
 
 The package version, release manifest, changelog and tags record released versions.
 Release-please prepares subsequent versions from conventional commits without a one-time `release-as` override.
-The only hosted workflow is `release-please.yml`; pull-request test workflows are deliberately absent.
-Release publication only installs, builds, packs and publishes the tarball with npm OIDC trusted publishing and provenance.
-It runs no lint, tests or metadata checks, so the merge gate above is the only verification of a released commit.
+The only hosted workflow is `release-please.yml`, and pull-request test workflows are deliberately absent.
+A release is published only after `corepack pnpm run test:selective` passes on the release tag in the same workflow run.
+Its `verify` job checks out the tag with read-only repository access and runs the full suite, and the `publish` job needs it to succeed.
+Publication then installs, builds, packs and publishes the tarball from the same tag with npm OIDC trusted publishing and provenance.
+If `verify` fails, nothing is published, and the release tag and GitHub release stay without an npm package.
+For a runner or network fault, re-run the failed jobs of that workflow run, which repeats `verify` and then `publish`.
+For a real defect, fix it on `main` and merge the next release-please pull request, which verifies and publishes the next version.
 No npm publishing token is used.
 Do not hand-edit the changelog or generated release artifacts.
