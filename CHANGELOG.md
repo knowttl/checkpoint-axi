@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.2.0](https://github.com/knowttl/checkpoint-axi/compare/v0.1.6...v0.2.0) (2026-12-23)
+
+
+### ⚠ BREAKING CHANGES
+
+* A profile without writes or downloads settings now allows writes, still behind preview and exact confirmation, and downloads, and environment profiles are no longer forced to refuse them. To keep writes off, set CHECKPOINT_AXI_READ_ONLY=true or writes.allowWrites to false. CHECKPOINT_AXI_READ_ONLY=true does not stop downloads, so set downloads.allow to false in a file profile to keep them off.
+
+### Features
+
+* let the API account's permissions decide writes and downloads, with optional restrictions ([#56](https://github.com/knowttl/checkpoint-axi/issues/56)) ([0f8c195](https://github.com/knowttl/checkpoint-axi/commit/0f8c195878edadddc7ccfb1077f019185df35a3e))
+* publish command effects and pass on the service status of refused writes ([#54](https://github.com/knowttl/checkpoint-axi/issues/54)) ([318fc79](https://github.com/knowttl/checkpoint-axi/commit/318fc7916ec5e73af4eabde1e364de75974a4bba))
+
+
+### Bug Fixes
+
+* leave Codex config.toml untouched when installing hooks ([#53](https://github.com/knowttl/checkpoint-axi/issues/53)) ([b427d18](https://github.com/knowttl/checkpoint-axi/commit/b427d18b6d36b696eb43def63d543adef28fd420))
+* **test:** tighten retired-gate guard matcher and file filter ([#47](https://github.com/knowttl/checkpoint-axi/issues/47)) ([dc22f92](https://github.com/knowttl/checkpoint-axi/commit/dc22f922f3ecfcb4d4fe3f9f8e1e3b5a08da40a1))
+
 ## [0.1.6](https://github.com/knowttl/checkpoint-axi/compare/v0.1.5...v0.1.6) (2026-11-09)
 
 
