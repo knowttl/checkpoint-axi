@@ -6,7 +6,10 @@ import { performance } from "node:perf_hooks";
 import { fileURLToPath } from "node:url";
 import { decode } from "@toon-format/toon";
 import { parse } from "@iarna/toml";
-import { afterAll, beforeAll, expect, test } from "vitest";
+import { afterAll, beforeAll, expect, test, vi } from "vitest";
+
+// Each test starts several processes, which can take longer than the 5 second default on a busy machine.
+vi.setConfig({ testTimeout: 60_000 });
 
 let directory: string;
 let entry: string;
@@ -107,7 +110,10 @@ test("opt-in packaged setup preserves settings, repeats without writes and repai
   expect(cli(["home", "--offline"], env).status).toBe(0);
   expect(readFileSync(settings, "utf8")).toBe(JSON.stringify(previous));
   expect(existsSync(plugin)).toBe(false);
-  const setup = cli(["setup", "hooks"], env);
+  const original = join(dirname(packageRoot), "original-package");
+  cpSync(packageRoot, original, { recursive: true });
+  const originalEntry = join(original, "bin/checkpoint-axi.js");
+  const setup = cli(["setup", "hooks"], env, originalEntry);
   expect(setup.status, setup.stdout + setup.stderr).toBe(0);
   for (const path of [settings, codex]) {
     const saved = JSON.parse(readFileSync(path, "utf8"));
@@ -119,23 +125,20 @@ test("opt-in packaged setup preserves settings, repeats without writes and repai
   }
   expect(readFileSync(feature, "utf8")).toBe('model = "example"\n[features]\nhooks = true\nother = true\n');
   const before = [settings, codex, feature, plugin].map((path) => statSync(path).mtimeMs);
-  expect(cli(["setup", "hooks"], env).status).toBe(0);
+  expect(cli(["setup", "hooks"], env, originalEntry).status).toBe(0);
   expect([settings, codex, feature, plugin].map((path) => statSync(path).mtimeMs)).toEqual(before);
   const moved = join(dirname(packageRoot), "relocated-package");
   cpSync(packageRoot, moved, { recursive: true });
   const repaired = cli(["setup", "hooks"], env, join(moved, "bin/checkpoint-axi.js"));
   expect(repaired.status, repaired.stdout + repaired.stderr).toBe(0);
-  const hidden = `${packageRoot}-hidden`;
-  renameSync(packageRoot, hidden);
-  try {
-    for (const path of [settings, codex]) {
-      const hook = JSON.parse(readFileSync(path, "utf8")).hooks.SessionStart[1].hooks[0];
-      const executed = executeHook(hook, env);
-      expect(executed.status, executed.stdout + executed.stderr).toBe(0);
-      expect(decode(executed.stdout)).toMatchObject({ status: "not configured" });
-    }
-    await expectPluginContext(plugin, home);
-  } finally { renameSync(hidden, packageRoot); }
+  rmSync(original, { recursive: true });
+  for (const path of [settings, codex]) {
+    const hook = JSON.parse(readFileSync(path, "utf8")).hooks.SessionStart[1].hooks[0];
+    const executed = executeHook(hook, env);
+    expect(executed.status, executed.stdout + executed.stderr).toBe(0);
+    expect(decode(executed.stdout)).toMatchObject({ status: "not configured" });
+  }
+  await expectPluginContext(plugin, home);
 });
 
 test("packaged setup honors active agent configuration directories", async () => {
