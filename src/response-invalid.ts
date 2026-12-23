@@ -21,6 +21,18 @@ export function responseInvalid(message: string, value: unknown, paths: readonly
 
 export function responseErrorDetails(error: unknown, diagnostics?: ResponseDiagnostics): Record<string, unknown> {
   if (!(error instanceof AxiError)) return {};
-  if (error.code === "OUTCOME_UNKNOWN" && error.cause) return responseErrorDetails(error.cause, diagnostics);
+  if (error.code === "OUTCOME_UNKNOWN") {
+    const status = vendorStatus(error);
+    return { ...(status === undefined ? {} : { vendorStatus: status }), ...(error.cause ? responseErrorDetails(error.cause, diagnostics) : {}) };
+  }
   return { ...diagnostics?.forError(error), ...(error instanceof ResponseInvalidError ? error.diagnostics : {}) };
+}
+
+// The service's HTTP status on an unacknowledged write; the outcome itself stays unknown.
+function vendorStatus(error: unknown): number | undefined {
+  for (let current = error; current !== null && typeof current === "object"; current = (current as { cause?: unknown }).cause) {
+    const status = (current as { vendorStatus?: unknown }).vendorStatus;
+    if (typeof status === "number" && Number.isInteger(status) && status >= 100 && status <= 599) return status;
+  }
+  return undefined;
 }
