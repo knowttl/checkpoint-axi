@@ -12,7 +12,7 @@ const cleanups: (() => unknown | Promise<unknown>)[] = [];
 afterEach(async () => { for (const cleanup of cleanups.splice(0).reverse()) await cleanup(); process.exitCode = 0; });
 const ids = (count: number, length = 24) => Array.from({ length: count }, (_, index) => `synthetic-${String(index).padStart(length - 10, "0")}`);
 
-type Hook = (state: { reads: number; clock: { now: number } }) => { status?: number; headers?: Record<string, string> } | void;
+type Hook = (state: { reads: number; clock: { now: number } }) => { status?: number; headers?: Record<string, string>; entityId?: string } | void;
 async function setup(hook: Hook = () => {}) {
   const local = localFixture();
   cleanups.push(local.cleanup);
@@ -29,7 +29,7 @@ async function setup(hook: Hook = () => {}) {
       const answer = hook(state);
       if (answer?.status) { response.writeHead(answer.status, answer.headers ?? {}); return response.end(); }
       const page = structuredClone(email);
-      page.responseData[0].entityInfo.entityId = decodeURIComponent(id);
+      page.responseData[0].entityInfo.entityId = answer?.entityId ?? decodeURIComponent(id);
       return response.end(JSON.stringify(page));
     }
     state.sends++;
@@ -73,6 +73,13 @@ test("a request budget spent on 429 retries stops before the send with advice to
   expect(result.data.error).toMatchObject({ code: "REQUEST_BUDGET", outcome: "NOT_SENT", message: "Nothing was sent: Request budget exhausted" });
   expect(result.data.help).toEqual(expect.arrayContaining([expect.stringMatching(/^Split the batch/)]));
   expect(cli.journal().at(-1)).toMatchObject({ kind: "outcome", outcome: "NOT_SENT" });
+});
+
+test("an invalid answer to the last read stops before the send and keeps its issue paths", async () => {
+  const cli = await setup((state) => state.reads === 2 ? { entityId: "synthetic-other" } : undefined);
+  const result = await restore(cli, ids(1));
+  expect(cli.state.sends).toBe(0);
+  expect(result.data.error).toMatchObject({ code: "RESPONSE_INVALID", outcome: "NOT_SENT", issuePaths: ['$["responseData"]'] });
 });
 
 test("a few 429 answers before the send still leave room to send once", async () => {

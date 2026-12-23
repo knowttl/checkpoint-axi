@@ -45,7 +45,7 @@ An outcome-recording failure returns `OUTCOME_NOT_RECORDED` and requires reconci
 Successful submission returns `outcome: accepted`, `auditId` and per-entity `tasks` containing `entityId`, `taskId` and `outcome: accepted`.
 Use `checkpoint-axi task show <taskId>` to inspect execution; submission does not establish that an email was changed.
 Action requests never retry, including on 401 or 429, and never follow redirects.
-A disconnected, invalid, incomplete or otherwise unsuccessful acknowledgement returns `OUTCOME_UNKNOWN` with its audit ID.
+A refused, disconnected, invalid, incomplete or otherwise unsuccessful acknowledgement returns `OUTCOME_UNKNOWN` with its audit ID.
 A failure before the request reaches the network, such as an exhausted time or request budget, keeps its own error code, says nothing was sent, reports `outcome: NOT_SENT` and records `NOT_SENT` in the journal.
 Read back every target and reconcile the journal before any further action; never replay automatically.
 Write preflights, authentication and the action share the [transport limits](reads.md#doctor-and-transport); read retries also consume that budget.

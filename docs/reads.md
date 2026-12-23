@@ -17,7 +17,9 @@ Unsupported, conflicting or invalid values fail with `AUTH_SHAPE_UNVERIFIED`, re
 Token persistence and reauthentication rules are defined in [the transport design](design.md#credentials-and-transport).
 All requests carry a new request UUID; authenticated API calls carry Bearer authorization.
 TLS certificate verification stays enabled and redirects are refused.
-Read sessions allow at most 10 HTTP requests; write sessions allow at most 44.
+Read sessions allow at most 10 HTTP requests.
+Write sessions allow at least 44, and more for a large batch, as defined in [the transport design](design.md#credentials-and-transport).
+Every session keeps to 20 requests per second and 300 per minute.
 Both are bounded by 8 MiB of JSON response bytes and 60 seconds, including auth, re-exchange, read retries and delays.
 Download bodies have a separate 50 MiB cap per response within the same request/time budgets.
 Reads retry HTTP 429 at most twice, honoring numeric or HTTP-date `Retry-After` within that budget.
