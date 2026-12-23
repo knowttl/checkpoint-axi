@@ -12,6 +12,7 @@ Run `checkpoint-axi setup hooks` only on explicit request to install or repair u
 Setup preserves unrelated settings, repeats without rewriting unchanged files and repairs executable paths after relocation.
 Setup never creates or edits Codex's `config.toml`.
 Codex 0.124 and later run hooks by default, so set `[features] hooks = true` there yourself only if you turned hooks off.
+Codex 0.124.0 to 0.128.0 name this setting `codex_hooks`.
 Claude settings use `$CLAUDE_CONFIG_DIR/settings.json`, defaulting to `~/.claude/settings.json`.
 Codex hooks use `$CODEX_HOME/hooks.json`, defaulting to `~/.codex/hooks.json`.
 The OpenCode plugin uses `$XDG_CONFIG_HOME/opencode/plugins/axi-checkpoint-axi-hook.js`, defaulting to `~/.config/opencode/plugins/axi-checkpoint-axi-hook.js`.

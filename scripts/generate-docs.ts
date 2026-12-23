@@ -1,7 +1,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { catalogue, DESCRIPTION, SETUP_GUIDANCE, EMAIL_FILTER_GUIDANCE, DETAIL_EXPANSION_GUIDANCE, TASK_WAIT_GUIDANCE } from "../dist/src/catalogue.js";
+import { catalogue, commandEffect, DESCRIPTION, SETUP_GUIDANCE, EMAIL_FILTER_GUIDANCE, DETAIL_EXPANSION_GUIDANCE, TASK_WAIT_GUIDANCE } from "../dist/src/catalogue.js";
 
 const root = new URL("../", import.meta.url);
 const check = process.argv.includes("--check");
@@ -30,7 +30,7 @@ const groupTable = ["| Group | Purpose | Access | Reference |", "|---|---|---|--
   return `| ${name} | ${purpose} | ${access} | [Guide](docs/${link}) |`;
 })].join("\n");
 const reference = `${generated}\n\n# Command reference\n\n${DESCRIPTION}.\nConfigured home, email, event, task and exception reads use the regional API; doctor checks authentication and one bounded search, while offline status commands stay local.\nRun each command with \`--help\` for concise help.\n\n${commands.map(([name]) => `[${name}](#${name.replaceAll(" ", "-")})`).join(" | ")}\n\n${table("checkpoint-axi")}\n\n${commands.map(([name, entry]) => [
-  `## ${name}`, "", entry.description, "", "| Flag | Meaning |", "|---|---|",
+  `## ${name}`, "", `Effect: ${commandEffect(name)}.`, "", entry.description, "", "| Flag | Meaning |", "|---|---|",
   ...Object.entries(entry.flags).map(([flag, meaning]) => `| \`--${flag}\` | ${escape(meaning)} |`), "",
   "```sh", ...entry.examples, "```", "",
 ].join("\n")).join("\n")}\n`;
@@ -243,7 +243,7 @@ const readme = readFileSync(readmePath, "utf8");
 const start = "<!-- command-registry:start -->\n", end = "\n<!-- command-registry:end -->";
 if (readme.split(start).length !== 2 || readme.split(end).length !== 2) throw new Error("README command registry markers missing or duplicated");
 const summary = `${readme.split(start)[0]}${start}${groupTable}\n\n${TASK_WAIT_GUIDANCE}\n\nEmail search --filter accepts a JSON array of {saasAttrName, saasAttrOp, saasAttrValue}.\n${EMAIL_FILTER_GUIDANCE.replaceAll(". ", ".\n")}${end}${readme.split(end)[1]}`;
-const outputs = new Map([["docs/agent-guide.md", agentGuide], ["docs/commands.md", `${reference.trimEnd()}\n`], ["skills/checkpoint-axi/SKILL.md", skill], ["README.md", summary]]);
+const outputs = new Map([["inventory/commands.json", `${JSON.stringify({ commands: commands.map(([name]) => ({ command: name, effect: commandEffect(name) })) }, null, 2)}\n`], ["docs/agent-guide.md", agentGuide], ["docs/commands.md", `${reference.trimEnd()}\n`], ["skills/checkpoint-axi/SKILL.md", skill], ["README.md", summary]]);
 let stale = false;
 for (const [path, content] of outputs) {
   const url = new URL(path, root);

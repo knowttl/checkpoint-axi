@@ -1,0 +1,100 @@
+{
+  "commands": [
+    {
+      "command": "attachment download",
+      "effect": "read"
+    },
+    {
+      "command": "attachment download-all",
+      "effect": "read"
+    },
+    {
+      "command": "auth status",
+      "effect": "local"
+    },
+    {
+      "command": "config path",
+      "effect": "local"
+    },
+    {
+      "command": "doctor",
+      "effect": "read"
+    },
+    {
+      "command": "email download",
+      "effect": "read"
+    },
+    {
+      "command": "email quarantine",
+      "effect": "write"
+    },
+    {
+      "command": "email restore",
+      "effect": "write"
+    },
+    {
+      "command": "email search",
+      "effect": "read"
+    },
+    {
+      "command": "email show",
+      "effect": "read"
+    },
+    {
+      "command": "event action",
+      "effect": "write"
+    },
+    {
+      "command": "event list",
+      "effect": "read"
+    },
+    {
+      "command": "event show",
+      "effect": "read"
+    },
+    {
+      "command": "exception clear",
+      "effect": "write"
+    },
+    {
+      "command": "exception create",
+      "effect": "write"
+    },
+    {
+      "command": "exception list",
+      "effect": "read"
+    },
+    {
+      "command": "exception remove",
+      "effect": "write"
+    },
+    {
+      "command": "exception remove-items",
+      "effect": "write"
+    },
+    {
+      "command": "exception show",
+      "effect": "read"
+    },
+    {
+      "command": "exception update",
+      "effect": "write"
+    },
+    {
+      "command": "home",
+      "effect": "read"
+    },
+    {
+      "command": "profile list",
+      "effect": "local"
+    },
+    {
+      "command": "setup hooks",
+      "effect": "local"
+    },
+    {
+      "command": "task show",
+      "effect": "read"
+    }
+  ]
+}

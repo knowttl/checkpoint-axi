@@ -227,7 +227,7 @@ export function gateway(profile: SelectedProfile, credentials: { clientId: strin
       const response = await send("/app/hec-api/v1.0/action/entity", { requestData: {
         entityIds: targets, entityActionName: [action], entityActionParam: [""],
       } }, token);
-      if (response.status < 200 || response.status >= 300) throw new Error("Action response requires reconciliation");
+      if (response.status < 200 || response.status >= 300) throw Object.assign(new Error("Action response requires reconciliation"), { vendorStatus: response.status });
       return decodePage(response.value);
     } catch (cause) {
       throw Object.assign(new AxiError("Email action outcome is unknown; never replay automatically", "OUTCOME_UNKNOWN", [
@@ -244,7 +244,7 @@ export function gateway(profile: SelectedProfile, credentials: { clientId: strin
     const response = await send("/app/hec-api/v1.0/action/event", { requestData: {
       eventIds: targets, eventActionName: [action], eventActionParam: [""],
     } }, token);
-    if (response.status < 200 || response.status >= 300) throw failure("OUTCOME_UNKNOWN", "Event action outcome requires reconciliation; never replay automatically");
+    if (response.status < 200 || response.status >= 300) throw Object.assign(failure("OUTCOME_UNKNOWN", "Event action outcome requires reconciliation; never replay automatically"), { vendorStatus: response.status });
     return decodePage(response.value);
   }
   // Guide pp.61-69, 75-82: closed C8 routes; deletion is a bodyless POST.
@@ -260,7 +260,7 @@ export function gateway(profile: SelectedProfile, credentials: { clientId: strin
     await spaceException(path);
     checkScopeBeforeSend();
     const response = await send(`/app/hec-api/v1.0${path}`, action === "remove" ? undefined : { requestData: data }, token, action === "update" ? "PUT" : "POST");
-    if (response.status < 200 || response.status >= 300) throw failure("OUTCOME_UNKNOWN", "Exception write acknowledgement requires reconciliation; never replay automatically");
+    if (response.status < 200 || response.status >= 300) throw Object.assign(failure("OUTCOME_UNKNOWN", "Exception write acknowledgement requires reconciliation; never replay automatically"), { vendorStatus: response.status });
     if (!object(response.value) || !object(response.value.responseEnvelope)
       || ![0, "0", 200, "200", ...(action === "remove" ? [204, "204"] : [])].includes(response.value.responseEnvelope.responseCode as number | string)) {
       throw responseInvalid("Invalid exception write acknowledgement", response.value, [["responseEnvelope"]]);
@@ -289,7 +289,7 @@ export function gateway(profile: SelectedProfile, credentials: { clientId: strin
     checkScopeBeforeSend();
     const response = await send(`/app/hec-api/v1.0${path}`, kind === "click-time" && action === "remove" ? undefined : { requestData: data },
       token, action === "update" ? "PUT" : "POST", true);
-    if (response.status < 200 || response.status >= 300) throw failure("OUTCOME_UNKNOWN", "Exception write status requires reconciliation; never replay automatically");
+    if (response.status < 200 || response.status >= 300) throw Object.assign(failure("OUTCOME_UNKNOWN", "Exception write status requires reconciliation; never replay automatically"), { vendorStatus: response.status });
     if (object(response.value) && Object.hasOwn(response.value, "responseEnvelope")
       && (!object(response.value.responseEnvelope) || ![0, "0", 200, "200", 204, "204"].includes(response.value.responseEnvelope.responseCode as string | number))) {
       throw responseInvalid("Invalid exception write status", response.value, [["responseEnvelope"]]);

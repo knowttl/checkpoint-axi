@@ -37,6 +37,8 @@ Run each command with `--help` for concise help.
 
 ## attachment download
 
+Effect: read.
+
 Download one attachment to a new private file with profile opt-in, a 50 MiB cap and verified x-av-sha256; scope behavior is unverified (guide pages 133-135)
 
 | Flag | Meaning |
@@ -53,6 +55,8 @@ checkpoint-axi attachment download <entity-id> <attachment-id> --scope <scope> -
 ```
 
 ## attachment download-all
+
+Effect: read.
 
 Download available attachments as a ZIP to a new private file with opt-in, a 50 MiB cap and mandatory SHA-256 verification; ZIP hash availability and scopes are unverified; HTTP 200 may contain only some attachments (guide pages 135-137)
 
@@ -71,6 +75,8 @@ checkpoint-axi attachment download-all <entity-id> --scope <scope> --out /absolu
 
 ## auth status
 
+Effect: local.
+
 Validate the selected local profile and secret source without API calls
 
 | Flag | Meaning |
@@ -88,6 +94,8 @@ checkpoint-axi auth status --profile example
 
 ## config path
 
+Effect: local.
+
 Show config and state paths without reading files; --profile does not affect paths
 
 | Flag | Meaning |
@@ -104,6 +112,8 @@ checkpoint-axi config path --fields config
 ```
 
 ## doctor
+
+Effect: read.
 
 Check regional API authentication and one bounded email search without printing tenant data
 
@@ -123,6 +133,8 @@ checkpoint-axi doctor --profile example --saas office365_emails
 
 ## email download
 
+Effect: read.
+
 Download an email to a new private file with profile opt-in, a 50 MiB cap and mandatory SHA-256 verification; scopes and email hash availability are unverified (guide pages 131-132)
 
 | Flag | Meaning |
@@ -139,6 +151,8 @@ checkpoint-axi email download <entity-id> --original --out /absolute/original
 ```
 
 ## email quarantine
+
+Effect: write.
 
 Preview or request asynchronous email quarantine through the gated write coordinator (guide pages 28-30)
 
@@ -161,6 +175,8 @@ checkpoint-axi email quarantine --ids <id> --execute --confirm 'email.quarantine
 
 ## email restore
 
+Effect: write.
+
 Preview or request asynchronous email restore through the gated write coordinator (guide pages 28-30)
 
 | Flag | Meaning |
@@ -181,6 +197,8 @@ checkpoint-axi email restore --ids <id> --execute --confirm 'email.restore <id>'
 ```
 
 ## email search
+
+Effect: read.
 
 Search emails with a bounded date window and scroll continuation (API guide pages 18-27)
 
@@ -211,6 +229,8 @@ checkpoint-axi email search --cursor <cursor>
 
 ## email show
 
+Effect: read.
+
 Show one email with verdicts, actions and available actions (API guide pages 10-18)
 
 | Flag | Meaning |
@@ -227,6 +247,8 @@ checkpoint-axi email show <id> --full
 ```
 
 ## event action
+
+Effect: write.
 
 Preview or request a name-only event action; parameterized actions refuse ENDPOINT_UNVERIFIED pending commissioning (guide pages 35-37, 42-45)
 
@@ -249,6 +271,8 @@ checkpoint-axi event action --ids <id> --name dismiss --execute --confirm 'event
 ```
 
 ## event list
+
+Effect: read.
 
 List security events with bounded scroll continuation (API guide pages 37-42)
 
@@ -284,6 +308,8 @@ checkpoint-axi event list --cursor <cursor>
 
 ## event show
 
+Effect: read.
+
 Show one event, actions taken and available actions (API guide pages 34-37)
 
 | Flag | Meaning |
@@ -300,6 +326,8 @@ checkpoint-axi event show <id> --full
 ```
 
 ## exception clear
+
+Effect: write.
 
 Refuse click-time/malware/url/dlp clear with ENDPOINT_UNVERIFIED until commissioning establishes counts and delete contracts (guide pages 87-88, 96-97, 107-110, 117-120, 128-131)
 
@@ -320,6 +348,8 @@ checkpoint-axi exception clear click-time --dry-run
 ```
 
 ## exception create
+
+Effect: write.
 
 Preview or create one exception of any kind; anomaly/click-time/malware/url/dlp response identities are unverified (guide pages 61-64, 75-78, 84-85, 91-93, 102-105, 113-116, 123-126)
 
@@ -343,6 +373,8 @@ checkpoint-axi exception create spam-allow --input /absolute/rule.json --execute
 
 ## exception list
 
+Effect: read.
+
 List bounded exceptions for phishing-allow, phishing-block, spam-allow, anomaly, click-time, malware, url or dlp (guide pages 49-123)
 
 | Flag | Meaning |
@@ -365,6 +397,8 @@ checkpoint-axi exception list click-time --items --all
 
 ## exception remove
 
+Effect: write.
+
 Preview or remove one phishing/spam/anomaly/click-time exception by ID; malware/url/dlp refuse ENDPOINT_UNVERIFIED before authentication (guide pages 67-69, 81-82, 85-87, 98-99, 108-110, 119-120, 129-131)
 
 | Flag | Meaning |
@@ -384,6 +418,8 @@ checkpoint-axi exception remove spam-allow <id> --execute --confirm 'exception.s
 ```
 
 ## exception remove-items
+
+Effect: write.
 
 Preview or remove 1-20 click-time items by caller-supplied IDs; existence is unverified (guide pages 97-98)
 
@@ -406,6 +442,8 @@ checkpoint-axi exception remove-items click-time --ids <id1>,<id2> --execute --c
 
 ## exception show
 
+Effect: read.
+
 Show an exception by kind and ID/value; anomaly refuses ENDPOINT_UNVERIFIED pending commissioning (guide pages 52-123)
 
 | Flag | Meaning |
@@ -425,6 +463,8 @@ checkpoint-axi exception show click-time <id> --items --full
 ```
 
 ## exception update
+
+Effect: write.
 
 Preview or replace one exception; phishing/spam/click-time require an ID; malware/url/dlp identify it in --input without an ID; anomaly unsupported (guide pages 64-67, 78-81, 94-96, 105-107, 116-117, 126-127)
 
@@ -447,6 +487,8 @@ checkpoint-axi exception update spam-allow <id> --input /absolute/rule.json --ex
 
 ## home
 
+Effect: read.
+
 Show up to five emails and events from the last 24 hours; --offline reads local profile status only
 
 | Flag | Meaning |
@@ -466,6 +508,8 @@ checkpoint-axi home --offline
 
 ## profile list
 
+Effect: local.
+
 List file profiles without resolving secrets; --profile does not filter this list
 
 | Flag | Meaning |
@@ -483,6 +527,8 @@ checkpoint-axi profile list --config /example/config.json
 
 ## setup hooks
 
+Effect: local.
+
 Install or repair user-level Claude Code, Codex and OpenCode session integrations; explicit opt-in only
 
 | Flag | Meaning |
@@ -495,6 +541,8 @@ checkpoint-axi setup hooks --help
 ```
 
 ## task show
+
+Effect: read.
 
 Show asynchronous task status and per-action details, optionally waiting within explicit bounds (API guide pages 30-33)
 

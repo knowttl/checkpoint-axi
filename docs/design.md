@@ -45,6 +45,8 @@ Reads retry 429 at most twice, respecting `Retry-After`; writes never retry.
 The C6 write coordinator requires configured `allowWrites` and exact operation scope, preview, `--execute`, exact confirmation naming every target, and durable redacted intent before a single send.
 `CHECKPOINT_AXI_READ_ONLY` overrides configured write permission.
 Target batches stop at 20; ambiguous outcomes report `OUTCOME_UNKNOWN` and are never replayed.
+The batch limit of 20 is the tool's own and cites no guide page, and the guide is not stored in the repository, so it stays until it is checked against the guide.
+`inventory/commands.json` labels every command `read`, `write` or `local`, and each command's `--help` shows the same `effect`.
 Entity/event actions return `accepted` and `taskId`, since execution is asynchronous.
 Each write transport consumes a one-use coordinator authorization bound to the operation, targets, profile and region.
 Before a send, the coordinator repeats the slice-specific state check described below and checks that the selected profile has not changed.
