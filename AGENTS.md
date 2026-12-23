@@ -7,7 +7,7 @@ Layout, security boundaries and write safeguards are in [CONTRIBUTING.md](CONTRI
 Never add free origins, arbitrary HTTP, secrets in argv or output, or write-policy bypasses.
 Never hand-edit generated files or changelogs; regenerate them with the scripts.
 Never use live tenants, tenant identifiers, credentials, customer domains or internal hosts in code, fixtures, docs or pull requests.
-Do not add hosted test workflows; only release publication runs on GitHub.
+Do not add hosted checks for pull requests or pushes, and keep the checks that gate release publication in `release-please.yml`.
 Read the canonical test-quality rules in the verification skill.
 Follow the bstack Non-negotiables in /bstack-mode.
 Keep each full Markdown sentence on its own line and use plain dashes.

@@ -161,4 +161,4 @@ It is a guardrail alongside staged review, not a substitute for checking public-
 Tests use real local commands, isolated HOME/XDG directories, synthetic fixtures and a deny-network preload inherited by subprocesses.
 The packaged baseline packs and installs real local dependency tarballs offline before running both bins.
 C2 transport tests use a registered loopback TLS fake gateway without enabling external networking.
-There is no hosted test workflow, and release publication builds and publishes without running checks.
+There is no hosted pull-request test workflow, and release publication runs `test:selective` on the release tag before it publishes.
