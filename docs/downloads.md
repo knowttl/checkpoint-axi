@@ -1,6 +1,6 @@
 # Private downloads
 
-Enable `downloads.allow: true` in a file profile before using `email download <entity-id>`, `attachment download <entity-id> <attachment-id>` or `attachment download-all <entity-id>` (guide pages 131-137).
+`email download <entity-id>`, `attachment download <entity-id> <attachment-id>` and `attachment download-all <entity-id>` read from the API and save bytes to a private file (guide pages 131-137).
 Every command requires an absolute `--out` path to a new file in an existing directory.
 Existing files and symlinks are refused before authentication; filenames from response headers are ignored.
 The file is created exclusively with mode 0600 on POSIX or a protected DACL on Windows before any content is written.
@@ -27,6 +27,6 @@ All three commands enforce the approved hash requirement: a missing or malformed
 Email/ZIP hash availability therefore remains unverified and may require a commissioning follow-up before those downloads can succeed live.
 An attachment ZIP may contain only the attachments the service could retrieve even on HTTP 200 (page 136); a successful download does not prove attachment completeness.
 Archives are saved as received, never extracted automatically.
-Environment profiles cannot enable downloads; remote mutation scope and write confirmation remain separate from this download opt-in.
+File and environment profiles allow downloads unless the profile sets `downloads.allow: false`, and write settings and confirmations do not apply to them.
 All live-only facts, including token shape/lifetime, delete requests and download scopes, remain unverified; automated tests use only synthetic offline data.
 

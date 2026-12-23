@@ -12,7 +12,7 @@ test("auth status validates a local SecretRef without printing credential materi
   const f = fixture();
   const result = await f.run(["auth", "status"]);
   expect(result.code).toBe(0);
-  expect(result.data).toMatchObject({ profile: "example", region: "eu", clientSecret: "env", saas: "office365_emails", readOnly: true });
+  expect(result.data).toMatchObject({ profile: "example", region: "eu", clientSecret: "env", saas: "office365_emails", readOnly: false });
   expect(result.output).not.toContain("synthetic-secret-sentinel");
   expect(result.output).not.toContain("synthetic-client");
   expect(result.output).not.toContain("SYNTHETIC_SECRET");
@@ -88,12 +88,15 @@ test.each(["REGION", "CLIENT_ID", "SAAS", "SCOPE"])("profile flags take preceden
   expect((await f.run(["auth", "status", "--profile", "example"])).data).toMatchObject({ region: "eu", source: "flag" });
 });
 
-test("a complete environment profile overrides the default and cannot enable writes or downloads", () => {
+test("a complete environment profile overrides the default and, with no setting, allows reads, downloads and writes", () => {
   const f = fixture();
   Object.assign(f.env, { CHECKPOINT_AXI_REGION: "ca", CHECKPOINT_AXI_CLIENT_ID: "synthetic-env-client", CHECKPOINT_AXI_CLIENT_SECRET: "synthetic-env-secret" });
   const store = credentialStore(f.context);
   const profile = store.select(store.load().config);
-  expect(profile).toMatchObject({ region: "ca", source: "env-profile", saas: "office365_emails", writes: { allowWrites: false, operations: [] }, downloads: { allow: false } });
+  expect(profile).toMatchObject({ region: "ca", source: "env-profile", saas: "office365_emails" });
+  expect(store.access(profile)).toEqual({ writes: true, downloads: true, forcedReadOnly: false });
+  f.env.CHECKPOINT_AXI_READ_ONLY = "1";
+  expect(store.access(profile)).toEqual({ writes: false, downloads: true, forcedReadOnly: true });
 });
 
 test.each([

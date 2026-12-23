@@ -6,7 +6,7 @@ import { exceptionFamilies } from "./exceptions.js";
 import { readPrivateFile } from "./private-file.js";
 import type { credentialStore } from "./profiles.js";
 import { gateway, READ_LIMITS, type ExceptionPath } from "./transport.js";
-import { coordinateWrite } from "./writes.js";
+import { coordinateWrite, requireWriteScope } from "./writes.js";
 import { sectoolsWriteCommand, type SectoolsAction } from "./write-sectools.js";
 
 // Request parameter tables, not the contradictory string-boolean samples: guide pp.62-66, 76-80.
@@ -57,8 +57,7 @@ export async function exceptionWriteCommand(name: `exception ${SectoolsAction}`,
   store.readOnly();
   const profile = store.select(store.load(flags.get("--config"), true).config, flags.get("--profile"));
   const checkScope = () => {
-    if (store.readOnly() || !profile.writes.allowWrites) fail("WRITES_DISABLED", "Writes are disabled for the selected profile");
-    if (!profile.writes.operations.includes(operation)) fail("OPERATION_NOT_WRITABLE", "Operation is outside the selected profile's exact write scope");
+    requireWriteScope(store, profile, operation);
     const fresh = store.select(store.load(flags.get("--config"), true).config, flags.get("--profile"));
     if (JSON.stringify(fresh) !== JSON.stringify(profile)) fail("CONFIG_CHANGED", "Profile changed during the write; nothing was sent");
   };
@@ -81,7 +80,7 @@ export async function exceptionWriteCommand(name: `exception ${SectoolsAction}`,
     const noop = action === "remove" ? parsed.data.length === 0 : parsed.data.some(same);
     return { noop, state: { existing: action === "create" ? parsed.data.filter(same) : parsed.data, ...(data ? { requested: data } : {}) } };
   };
-  return coordinateWrite({ operation, targets: [target], flags, store, scope: { profile: profile.name, region: profile.region }, checkScope, readState,
+  return coordinateWrite({ operation, targets: [target], flags, store, scope: { profile: profile.name, region: profile.region }, checkScope, readState, sent: session.mutationSent,
     send: async (authorization, checkScopeBeforeSend) => {
       await session.exceptionWrite(authorization, kind, action, target, checkScopeBeforeSend, data);
       return { help: [`Run checkpoint-axi exception ${action === "create" ? `list ${kind}` : `show ${kind} ${id}`} to reconcile the accepted request; live behavior is uncommissioned`] };

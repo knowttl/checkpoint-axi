@@ -25,7 +25,7 @@ const cases = [
 const cleanups: (() => unknown | Promise<unknown>)[] = [];
 afterEach(async () => { for (const cleanup of cleanups.splice(0).reverse()) await cleanup(); process.exitCode = 0; });
 
-async function setup(entry = cases[3]!, handler?: Parameters<typeof fakeGateway>[0], onAuth?: (local: ReturnType<typeof localFixture>) => void) {
+async function setup(entry = cases[3]!, handler?: Parameters<typeof fakeGateway>[0], onAuth?: (local: ReturnType<typeof localFixture>) => void, clock?: { now: number }) {
   const local = localFixture();
   cleanups.push(local.cleanup);
   const operation = `exception.${entry.kind}.${entry.action}`;
@@ -46,7 +46,7 @@ async function setup(entry = cases[3]!, handler?: Parameters<typeof fakeGateway>
   cleanups.push(server.close);
   const run = async (args: string[]) => {
     let output = "";
-    await main(args, { credentials: local.context, transport: { agent: server.agent }, stdout: { write: (chunk) => { output += chunk; } } });
+    await main(args, { credentials: local.context, transport: { agent: server.agent, ...(clock ? { now: () => clock.now, wait: async (ms: number) => { clock.now += ms; } } : {}) }, stdout: { write: (chunk) => { output += chunk; } } });
     const code = process.exitCode ?? 0;
     process.exitCode = 0;
     return { code, output, data: decode(output) as Record<string, any> };
@@ -115,7 +115,7 @@ test.each([
   ["exception", "update", "anomaly", item], ["exception", "update", "click-time"],
   ["exception", "remove-items", "anomaly", "--ids", item], ["exception", "remove-items", "click-time"],
   ["exception", "remove-items", "click-time", "--ids", `${item},${item}`],
-  ["exception", "remove-items", "click-time", "--ids", Array.from({ length: 21 }, (_, i) => `synthetic-item-${i}`).join(",")],
+  ["exception", "remove-items", "click-time", "--ids", Array.from({ length: 256 }, (_, i) => `synthetic-item-${String(i).padStart(241, "0")}`).join(",")],
   ["exception", "remove", "click-time", "../escape"], ["exception", "remove", "anomaly", item, "--input", "/absolute/rule.json"],
 ])("invalid C9 command fails before config: %j", async (...args) => {
   const cli = await setup();
@@ -223,4 +223,17 @@ test("C9 transport rejects a forged authorization before auth", async () => {
   await expect(session.sectoolsWrite({ operation: cli.operation, targets: [item], profile: profile.name, region: profile.region },
     "click-time", "update", [item], () => {}, { ...click, listItemId: item })).rejects.toMatchObject({ code: "WRITES_DISABLED" });
   expect(cli.requests).toEqual([]);
+});
+
+test("a deadline that passes during sign-in for remove-items stops before the send and is reported as not sent", async () => {
+  const clock = { now: 1_800_000_000_000 };
+  const entry = cases.find((c) => c.action === "remove-items")!;
+  let armed = false;
+  const cli = await setup(entry, undefined, () => { if (armed) clock.now += 61_000; }, clock);
+  const preview = await cli.run(cli.args);
+  armed = true;
+  const result = await cli.run([...cli.args, "--execute", "--confirm", preview.data.preview.confirm]);
+  expect(cli.requests.filter((request) => request.path !== "/auth/external")).toHaveLength(0);
+  expect(result.data.error).toMatchObject({ code: "TIME_BUDGET", outcome: "NOT_SENT", message: "Nothing was sent: Write session time budget exhausted" });
+  expect(cli.journal().at(-1)).toMatchObject({ kind: "outcome", outcome: "NOT_SENT" });
 });

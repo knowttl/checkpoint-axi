@@ -42,10 +42,21 @@ Search limits, page replay limitations, completion status and output previews ar
 Exception requests are spaced at 1 request/second for Anti-Phishing and 10 requests/second otherwise.
 Reads retry 429 at most twice, respecting `Retry-After`; writes never retry.
 
-The C6 write coordinator requires configured `allowWrites` and exact operation scope, preview, `--execute`, exact confirmation naming every target, and durable redacted intent before a single send.
+The API client's own permissions decide access, and profile settings only restrict, as described in [configuration](configuration.md#write-and-download-permissions).
+The C6 write coordinator requires that no restriction refuses the operation, then preview, `--execute`, exact confirmation naming every target, and durable redacted intent before a single send.
 `CHECKPOINT_AXI_READ_ONLY` overrides configured write permission.
-Target batches stop at 20; ambiguous outcomes report `OUTCOME_UNKNOWN` and are never replayed.
-The batch limit of 20 is the tool's own and cites no guide page, and the guide is not stored in the repository, so it stays until it is checked against the guide.
+The guide sets no maximum on `entityIds`, `eventIds` or `listItemIds` (pages 28-29, 42-43, 97-98), so there is no target count limit.
+The target list is capped at 64 KiB because `--ids` and `--confirm` each carry every target and Linux caps one argument at 128 KiB.
+The guide's 18 November 2026 revision adds rate limits of 20 requests per second, 300 per minute, 1200 per 5 minutes and 10000 per hour (page 9).
+Every session waits so that it never sends more than 20 requests in one second or 300 in one minute, honouring `Retry-After` within the 60-second budget.
+The limits across separate runs cannot be tracked by one process, so callers pace repeated runs themselves.
+The mutation request budget is three plus two per target plus spare requests for 429 retries, the larger of ten or one per five targets, and never less than 44.
+It covers authentication, one re-exchange, an initial and a final read of every target and the single send, so about 140 targets fit in one run.
+The gateway records the one fact that decides an ambiguous outcome, whether the mutating request was handed to the network.
+A refused connection or failed TLS handshake during that send counts as handed over, so it stays `OUTCOME_UNKNOWN` rather than risking a false claim that nothing was sent.
+Any failure before that point keeps its code, reports `outcome: NOT_SENT` and is journaled `NOT_SENT`.
+Ambiguous outcomes report `OUTCOME_UNKNOWN` and are never replayed.
+The guide documents no 401 or 403 answer for write routes, so an HTTP error to a write stays `OUTCOME_UNKNOWN` with its `vendorStatus` rather than a definite failure.
 `inventory/commands.json` labels every command `read`, `write` or `local`, and each command's `--help` shows the same `effect`.
 Entity/event actions return `accepted` and `taskId`, since execution is asynchronous.
 Each write transport consumes a one-use coordinator authorization bound to the operation, targets, profile and region.
@@ -59,7 +70,7 @@ The intent is synced before the final state check and send; POSIX directory entr
 `src/writes.ts` owns these checks; `test/writes.test.ts` exercises ordering, unsafe journals, scope changes and ambiguous acknowledgements with synthetic data.
 Operation names are `email.quarantine`, `email.restore`, `event.action.<name>` and `exception.<kind>.<create|update|remove|remove-items|clear>`.
 Event action names must be validated against `availableEventActions`.
-C7 validates each event's identity and available action on initial and final reads through the C6 coordinator, with exact operation `event.action.<name>` and at most 20 targets.
+C7 validates each event's identity and available action on initial and final reads through the C6 coordinator, with exact operation `event.action.<name>` and the shared target list cap.
 The event transport consumes a one-use authorization and sends `eventIds`, `eventActionName: [name]` and `eventActionParam: [""]` to the closed `/action/event` route (pages 42-45).
 Acknowledgements must identify every requested event, its freshly read entity and a task ID; any ambiguous response becomes `OUTCOME_UNKNOWN` without replay.
 No generic event no-op is inferred from action history or event state.
@@ -82,7 +93,7 @@ C9 sends documented anomaly create/remove and click-time create/single-item upda
 The guide supplies no response schemas for these reads or acknowledgements, so C9 does not invent identities, existence checks or no-op detection.
 Previews explicitly mark target state unverified; the coordinator's initial and final state callbacks retain that uncertainty without making an undocumented existence preflight.
 All writes still require exact operation scope, explicit execution, confirmation of every caller-supplied target, durable redacted intent and a scope/configuration check immediately before the single send.
-Create confirmations bind the complete private input by payload SHA-256; anomaly remove confirms the caller's ruleId; click-time update/remove confirms the item ID and remove-items confirms 1-20 unique IDs in order.
+Create confirmations bind the complete private input by payload SHA-256; anomaly remove confirms the caller's ruleId; click-time update/remove confirms the item ID and remove-items confirms every unique ID in order.
 Successful HTTP status with valid JSON (or an empty HTTP 204) is accepted, provided any supplied responseEnvelope also reports success; raw bounded JSON is preserved as response with responseSchema: unverified.
 No created ID, task ID or count is inferred from the acknowledgement; ambiguous responses are never retried.
 Fixtures for these undocumented responses are arbitrary provisional JSON, not claimed schema-derived vendor responses.
@@ -98,7 +109,7 @@ Like C9, response identities and no-op state remain explicitly unverified, witho
 Durable intent, final scope checks, rate spacing, single-send behavior and unverified JSON acknowledgements follow the C9 contract.
 All six malware/URL/DLP remove/clear commands refuse `ENDPOINT_UNVERIFIED` before configuration or authentication until manual commissioning resolves the guide's identical create/delete descriptions.
 The closed transport also refuses sectool deletes; no guessed request is executable.
-Downloads require `downloads.allow`, a new exclusive 0600 `--out` file, a 50 MiB cap and verified `x-av-sha256`.
+Downloads are reads, refused only by `downloads.allow: false`, and need a new exclusive 0600 `--out` file, a 50 MiB cap and verified `x-av-sha256`.
 They never stream to stdout and report only path, size and SHA-256.
 The C11 download module buffers at most 50 MiB per response, validates the mandatory hash and writes only verified bytes to the exclusively created private file; failures remove that file.
 Windows output receives the same protected DACL used for other private writes.
@@ -116,28 +127,28 @@ Rows remain planned or excluded except the shipped C2-C11 capabilities (with exp
 Inventory metadata never enables command dispatch.
 Legacy whitelist/blacklist reads remain recorded separately from the eight exception kinds: phishing-allow, phishing-block, spam-allow, anomaly, click-time, malware, url and dlp.
 
-| Capability | Pages | Slice | Disposition | Reason |
-|---|---|---|---|---|
-| `auth exchange and doctor` | 8-9 | C2 | auth | Shipped in C2; accepted catalog exception: responses without one unambiguous token fail `AUTH_SHAPE_UNVERIFIED` until owner commissioning in #37. |
-| `email search and show` | 10-27 | C3 | read | Shipped in C3; GET entity detail and POST search/query with bounded scroll. |
-| `event list and show` | 34-42 | C4 | read | Shipped in C4; GET event detail and POST event/query with bounded scroll. |
-| `task show` | 30-33 | C4 | read | Shipped in C4; GET task status and per-action details for asynchronous actions. |
-| `legacy exception reads` | 49-55 | C5 | read | Shipped in C5 through phishing-allow and phishing-block list/show; same whitelist/blacklist routes. |
-| `exception list and show for eight kinds` | 55-131 | C5 | read | Shipped in C5; documented family/item reads; anomaly show refuses ENDPOINT_UNVERIFIED pending response identity commissioning. |
-| `email quarantine and restore` | 28-30 | C6 | write | Shipped in C6; POST action/entity through the gated coordinator with durable intent, exact confirmation, re-read and no retry. |
-| `event action` | 42-45 | C7 | write | Shipped in C7; gated POST action/event validates availableEventActions; parameterized actions refuse ENDPOINT_UNVERIFIED pending commissioning. |
-| `phishing create update remove` | 61-69 | C8 | write | Shipped in C8; gated allow/block create, PUT replacement and bodyless POST remove with exact scope and confirmation. |
-| `spam create update remove` | 75-83 | C8 | write | Shipped in C8; gated allow-list create, PUT replacement and bodyless POST remove with exact scope and confirmation. |
-| `anomaly create remove` | 84-87 | C9 | write | Shipped in C9; gated shared POST distinguished by documented request bodies; response identities remain unverified. |
-| `click-time create update remove remove-items clear` | 91-100 | C9 | write | Shipped in C9; gated item writes; clear refuses ENDPOINT_UNVERIFIED and collection PUT is deferred until commissioning. |
-| `malware create update` | 102-106 | C10 | write | Shipped in C10; gated create, create-specific and PUT modify checkpoint2; response identities remain unverified. |
-| `url create update` | 113-117 | C10 | write | Shipped in C10; gated create, create-specific and PUT modify avanan_url; response identities remain unverified. |
-| `dlp create update` | 123-127 | C10 | write | Shipped in C10; gated create, create-specific and PUT modify avanan_dlp; response identities remain unverified. |
-| `malware remove clear` | 107-110 | C10 | unverified | Refuse two ambiguous deletes with ENDPOINT_UNVERIFIED pending commissioning. |
-| `url remove clear` | 117-120 | C10 | unverified | Refuse two ambiguous deletes with ENDPOINT_UNVERIFIED pending commissioning. |
-| `dlp remove clear` | 128-131 | C10 | unverified | Refuse two ambiguous deletes with ENDPOINT_UNVERIFIED pending commissioning. |
-| `email and attachment downloads` | 131-137 | C11 | download | Shipped in C11; opt-in private files, 50 MiB cap and mandatory SHA-256; scopes and email/ZIP hash availability remain unverified. |
-| `audit logs` | 138 | C12 | excluded | Outside this API; use Check Point Portal APIs separately. |
+| Capability | Pages | Slice | Disposition | Effect | Reason |
+|---|---|---|---|---|---|
+| `auth exchange and doctor` | 8-9 | C2 | auth | read | Shipped in C2; accepted catalog exception: responses without one unambiguous token fail `AUTH_SHAPE_UNVERIFIED` until owner commissioning in #37. |
+| `email search and show` | 10-27 | C3 | read | read | Shipped in C3; GET entity detail and POST search/query with bounded scroll. |
+| `event list and show` | 34-42 | C4 | read | read | Shipped in C4; GET event detail and POST event/query with bounded scroll. |
+| `task show` | 30-33 | C4 | read | read | Shipped in C4; GET task status and per-action details for asynchronous actions. |
+| `legacy exception reads` | 49-55 | C5 | read | read | Shipped in C5 through phishing-allow and phishing-block list/show; same whitelist/blacklist routes. |
+| `exception list and show for eight kinds` | 55-131 | C5 | read | read | Shipped in C5; documented family/item reads; anomaly show refuses ENDPOINT_UNVERIFIED pending response identity commissioning. |
+| `email quarantine and restore` | 28-30 | C6 | write | write | Shipped in C6; POST action/entity through the gated coordinator with durable intent, exact confirmation, re-read and no retry. |
+| `event action` | 42-45 | C7 | write | write | Shipped in C7; gated POST action/event validates availableEventActions; parameterized actions refuse ENDPOINT_UNVERIFIED pending commissioning. |
+| `phishing create update remove` | 61-69 | C8 | write | write | Shipped in C8; gated allow/block create, PUT replacement and bodyless POST remove with exact scope and confirmation. |
+| `spam create update remove` | 75-83 | C8 | write | write | Shipped in C8; gated allow-list create, PUT replacement and bodyless POST remove with exact scope and confirmation. |
+| `anomaly create remove` | 84-87 | C9 | write | write | Shipped in C9; gated shared POST distinguished by documented request bodies; response identities remain unverified. |
+| `click-time create update remove remove-items clear` | 91-100 | C9 | write | write | Shipped in C9; gated item writes; clear refuses ENDPOINT_UNVERIFIED and collection PUT is deferred until commissioning. |
+| `malware create update` | 102-106 | C10 | write | write | Shipped in C10; gated create, create-specific and PUT modify checkpoint2; response identities remain unverified. |
+| `url create update` | 113-117 | C10 | write | write | Shipped in C10; gated create, create-specific and PUT modify avanan_url; response identities remain unverified. |
+| `dlp create update` | 123-127 | C10 | write | write | Shipped in C10; gated create, create-specific and PUT modify avanan_dlp; response identities remain unverified. |
+| `malware remove clear` | 107-110 | C10 | unverified | write | Refuse two ambiguous deletes with ENDPOINT_UNVERIFIED pending commissioning. |
+| `url remove clear` | 117-120 | C10 | unverified | write | Refuse two ambiguous deletes with ENDPOINT_UNVERIFIED pending commissioning. |
+| `dlp remove clear` | 128-131 | C10 | unverified | write | Refuse two ambiguous deletes with ENDPOINT_UNVERIFIED pending commissioning. |
+| `email and attachment downloads` | 131-137 | C11 | download | read | Shipped in C11; private files, 50 MiB cap and mandatory SHA-256; scopes and email/ZIP hash availability remain unverified. |
+| `audit logs` | 138 | C12 | excluded | read | Outside this API; use Check Point Portal APIs separately. |
 
 ## Slices and integration
 

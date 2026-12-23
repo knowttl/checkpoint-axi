@@ -46,9 +46,7 @@ Create a config file with this synthetic shape and protect it from group/other w
       "region": "eu",
       "clientId": "synthetic-client",
       "clientSecret": { "env": "CHECKPOINT_AXI_CLIENT_SECRET" },
-      "saas": "office365_emails",
-      "downloads": { "allow": false },
-      "writes": { "allowWrites": false, "operations": [] }
+      "saas": "office365_emails"
     }
   }
 }
@@ -66,7 +64,7 @@ Config precedence is `--config`, then `CHECKPOINT_AXI_CONFIG`, then the platform
 Profile precedence is `--profile`, `CHECKPOINT_AXI_PROFILE`, complete env profile, config default, sole file profile, then an explicit missing/ambiguous error.
 An env profile requires `CHECKPOINT_AXI_REGION`, `CHECKPOINT_AXI_CLIENT_ID` and `CHECKPOINT_AXI_CLIENT_SECRET` together; optional `CHECKPOINT_AXI_SAAS` and `CHECKPOINT_AXI_SCOPE` cannot stand alone.
 File-selected metadata never mixes with env-profile fields, though an explicit SecretRef can name an environment variable.
-Environment profiles always disable writes and downloads.
+Environment profiles have no `writes` or `downloads` object, so only `CHECKPOINT_AXI_READ_ONLY` restricts them.
 `CHECKPOINT_AXI_READ_ONLY` accepts `1`/`true` or `0`/`false` case-insensitively; any other value fails closed.
 `CHECKPOINT_AXI_WRITE_LOG` overrides the write journal, defaulting to `writes.log` in the platform state directory.
 An empty override uses that default.
@@ -89,14 +87,24 @@ Use printable ASCII with no spaces (characters `!` through `~`); comma-separated
 For example, `synthetic:scope` has a valid form, while `synthetic scope` does not; the example is not a tenant-authorized value.
 There is no default: omitted means unset.
 Do not guess a tenant-authorized value.
-See [download requirements](downloads.md) for how email and attachment commands use scope, the remaining verification limits, and the separate download opt-in and output checks.
+See [download requirements](downloads.md) for how email and attachment commands use scope, the remaining verification limits, and the download output checks.
 
 ## Write and download permissions
 
-File profiles are read-only by default.
-Set `writes.allowWrites` to true and list each exact operation in the `writes` object's `operations` array only when that permission is intended.
-Environment profiles cannot enable writes or downloads.
-`CHECKPOINT_AXI_READ_ONLY=1` overrides all configured write permission.
-Downloads require the separate `downloads.allow: true` file-profile opt-in.
-See [operation gates](writes.md) and [download requirements](downloads.md); profile permission alone does not execute an operation.
+The API client's own permissions in the tenant decide what a command may do, and the profile settings below only add restrictions.
+With no setting, a file profile or an environment profile allows reads, downloads and writes.
+Every write still needs a preview, `--execute`, the exact `--confirm` and a durable redacted intent before one send.
+`CHECKPOINT_AXI_READ_ONLY=1` refuses every write and wins over every profile setting.
+
+| Setting | Absent | Present |
+|---|---|---|
+| `writes.allowWrites` | Writes allowed | `false` refuses every write, `true` allows writes unless an operations list restricts them |
+| `writes.operations` | Every write allowed | Only the exact listed operations, and an empty list allows none |
+| `downloads.allow` | Downloads allowed | `false` refuses downloads |
+
+Downloads only read from the API, so `CHECKPOINT_AXI_READ_ONLY` does not refuse them, and the new-file-only, 0600 and 50 MiB rules always apply.
+Existing profiles keep their meaning: `allowWrites: false` and an operations list restrict exactly as before.
+No command writes a profile, so no command adds restrictive defaults.
+See [operation gates](writes.md) and [download requirements](downloads.md).
+A profile setting never executes an operation by itself.
 

@@ -27,7 +27,7 @@ export function identifierViolations(text: string) {
       || /^exception\.anomaly\.(?:create|remove)$/.test(host)
       || /^exception\.click-time\.(?:create|update|remove|remove-items|clear)$/.test(host)
       || payloadPaths.has(host)
-      || ["email.quarantine", "email.restore", "event.action", "event.action.dismiss", "writes.allowwrites", "downloads.allow"].includes(host)) continue;
+      || ["email.quarantine", "email.restore", "event.action", "event.action.dismiss", "writes.allowwrites", "writes.operations", "downloads.allow"].includes(host)) continue;
     if (!publicHosts.has(host) && !/(^|\.)(example\.(com|net|org)|test|invalid|example)$/.test(host)) violations.push("unapproved domain or internal host");
   }
   for (const [address] of text.matchAll(/\b(?:\d{1,3}\.){3}\d{1,3}\b/g)) {

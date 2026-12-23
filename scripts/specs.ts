@@ -15,10 +15,17 @@ if (pdfIndex !== -1) {
   if (bytes.length !== source.bytes || createHash("sha256").update(bytes).digest("hex") !== source.sha256) throw new Error("PDF byte hash mismatch");
 }
 const design = readFileSync(new URL("docs/design.md", root), "utf8");
-const rows = [...design.matchAll(/^\| `([^`]+)` \| (\d+(?:-\d+)?) \| (C\d+) \| (read|write|download|auth|unverified|excluded) \| (.*?) \|$/gm)];
+const rows = [...design.matchAll(/^\| `([^`]+)` \| (\d+(?:-\d+)?) \| (C\d+) \| (read|write|download|auth|unverified|excluded) \| ([a-z]+) \| (.*?) \|$/gm)];
 if (rows.length !== 20 || new Set(rows.map((row) => row[1])).size !== rows.length) throw new Error("Incomplete or duplicated PDF coverage ledger");
-const capabilities = { schemaVersion: 1, sources, coverage: rows.map(([, capability, pages, slice, disposition, reason]) => ({
-  capability, pages, slice, disposition, reason, source: source.id, sourceSha256: source.sha256, executable: ["C2", "C3", "C4", "C5", "C6", "C7", "C8", "C9", "C10", "C11"].includes(slice!) && disposition !== "unverified",
+// Each row states read or write; reads, downloads and auth must say read, writes and unverified deletes must say write, and only an excluded row chooses.
+const readDispositions = ["read", "download", "auth"], writeDispositions = ["write", "unverified"];
+for (const [, capability, , , disposition, effect] of rows) {
+  if (!["read", "write"].includes(effect!) || readDispositions.includes(disposition!) && effect !== "read" || writeDispositions.includes(disposition!) && effect !== "write") {
+    throw new Error(`Capability ${capability} needs effect read or write matching its disposition`);
+  }
+}
+const capabilities = { schemaVersion: 1, sources, coverage: rows.map(([, capability, pages, slice, disposition, effect, reason]) => ({
+  capability, pages, slice, disposition, effect, reason, source: source.id, sourceSha256: source.sha256, executable: ["C2", "C3", "C4", "C5", "C6", "C7", "C8", "C9", "C10", "C11"].includes(slice!) && disposition !== "unverified",
 })) };
 const content = `${JSON.stringify(capabilities, null, 2)}\n`;
 const target = new URL("inventory/capabilities.json", root);

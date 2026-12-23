@@ -10,12 +10,12 @@ Run each command with `--help` for concise help.
 
 | Command | Purpose |
 |---|---|
-| `checkpoint-axi attachment download` | Download one attachment to a new private file with profile opt-in, a 50 MiB cap and verified x-av-sha256; scope behavior is unverified (guide pages 133-135) |
-| `checkpoint-axi attachment download-all` | Download available attachments as a ZIP to a new private file with opt-in, a 50 MiB cap and mandatory SHA-256 verification; ZIP hash availability and scopes are unverified; HTTP 200 may contain only some attachments (guide pages 135-137) |
+| `checkpoint-axi attachment download` | Download one attachment to a new private file, refused only by downloads.allow false, with a 50 MiB cap and verified x-av-sha256; scope behavior is unverified (guide pages 133-135) |
+| `checkpoint-axi attachment download-all` | Download available attachments as a ZIP to a new private file, refused only by downloads.allow false, with a 50 MiB cap and mandatory SHA-256 verification; ZIP hash availability and scopes are unverified; HTTP 200 may contain only some attachments (guide pages 135-137) |
 | `checkpoint-axi auth status` | Validate the selected local profile and secret source without API calls |
 | `checkpoint-axi config path` | Show config and state paths without reading files; --profile does not affect paths |
 | `checkpoint-axi doctor` | Check regional API authentication and one bounded email search without printing tenant data |
-| `checkpoint-axi email download` | Download an email to a new private file with profile opt-in, a 50 MiB cap and mandatory SHA-256 verification; scopes and email hash availability are unverified (guide pages 131-132) |
+| `checkpoint-axi email download` | Download an email to a new private file, refused only by downloads.allow false, with a 50 MiB cap and mandatory SHA-256 verification; scopes and email hash availability are unverified (guide pages 131-132) |
 | `checkpoint-axi email quarantine` | Preview or request asynchronous email quarantine through the gated write coordinator (guide pages 28-30) |
 | `checkpoint-axi email restore` | Preview or request asynchronous email restore through the gated write coordinator (guide pages 28-30) |
 | `checkpoint-axi email search` | Search emails with a bounded date window and scroll continuation (API guide pages 18-27) |
@@ -27,7 +27,7 @@ Run each command with `--help` for concise help.
 | `checkpoint-axi exception create` | Preview or create one exception of any kind; anomaly/click-time/malware/url/dlp response identities are unverified (guide pages 61-64, 75-78, 84-85, 91-93, 102-105, 113-116, 123-126) |
 | `checkpoint-axi exception list` | List bounded exceptions for phishing-allow, phishing-block, spam-allow, anomaly, click-time, malware, url or dlp (guide pages 49-123) |
 | `checkpoint-axi exception remove` | Preview or remove one phishing/spam/anomaly/click-time exception by ID; malware/url/dlp refuse ENDPOINT_UNVERIFIED before authentication (guide pages 67-69, 81-82, 85-87, 98-99, 108-110, 119-120, 129-131) |
-| `checkpoint-axi exception remove-items` | Preview or remove 1-20 click-time items by caller-supplied IDs; existence is unverified (guide pages 97-98) |
+| `checkpoint-axi exception remove-items` | Preview or remove click-time items by caller-supplied IDs; existence is unverified (guide pages 97-98) |
 | `checkpoint-axi exception show` | Show an exception by kind and ID/value; anomaly refuses ENDPOINT_UNVERIFIED pending commissioning (guide pages 52-123) |
 | `checkpoint-axi exception update` | Preview or replace one exception; phishing/spam/click-time require an ID; malware/url/dlp identify it in --input without an ID; anomaly unsupported (guide pages 64-67, 78-81, 94-96, 105-107, 116-117, 126-127) |
 | `checkpoint-axi home` | Show up to five emails and events from the last 24 hours; --offline reads local profile status only |
@@ -39,7 +39,7 @@ Run each command with `--help` for concise help.
 
 Effect: read.
 
-Download one attachment to a new private file with profile opt-in, a 50 MiB cap and verified x-av-sha256; scope behavior is unverified (guide pages 133-135)
+Download one attachment to a new private file, refused only by downloads.allow false, with a 50 MiB cap and verified x-av-sha256; scope behavior is unverified (guide pages 133-135)
 
 | Flag | Meaning |
 |---|---|
@@ -58,7 +58,7 @@ checkpoint-axi attachment download <entity-id> <attachment-id> --scope <scope> -
 
 Effect: read.
 
-Download available attachments as a ZIP to a new private file with opt-in, a 50 MiB cap and mandatory SHA-256 verification; ZIP hash availability and scopes are unverified; HTTP 200 may contain only some attachments (guide pages 135-137)
+Download available attachments as a ZIP to a new private file, refused only by downloads.allow false, with a 50 MiB cap and mandatory SHA-256 verification; ZIP hash availability and scopes are unverified; HTTP 200 may contain only some attachments (guide pages 135-137)
 
 | Flag | Meaning |
 |---|---|
@@ -135,7 +135,7 @@ checkpoint-axi doctor --profile example --saas office365_emails
 
 Effect: read.
 
-Download an email to a new private file with profile opt-in, a 50 MiB cap and mandatory SHA-256 verification; scopes and email hash availability are unverified (guide pages 131-132)
+Download an email to a new private file, refused only by downloads.allow false, with a 50 MiB cap and mandatory SHA-256 verification; scopes and email hash availability are unverified (guide pages 131-132)
 
 | Flag | Meaning |
 |---|---|
@@ -163,7 +163,7 @@ Preview or request asynchronous email quarantine through the gated write coordin
 | `--fields` | Comma-separated output fields; default all |
 | `--full` | Show full strings instead of 500-character previews; default false |
 | `--help` | Show concise command help; default false |
-| `--ids` | Required comma-separated unique entity IDs; maximum 20 |
+| `--ids` | Required comma-separated unique entity IDs; at most 64 KiB in total, no vendor count limit |
 | `--execute` | Send once after all write gates; default false (preview) |
 | `--dry-run` | Explicit preview; cannot combine with --execute |
 | `--confirm` | Exact operation followed by a space and the comma-separated IDs in supplied order |
@@ -186,7 +186,7 @@ Preview or request asynchronous email restore through the gated write coordinato
 | `--fields` | Comma-separated output fields; default all |
 | `--full` | Show full strings instead of 500-character previews; default false |
 | `--help` | Show concise command help; default false |
-| `--ids` | Required comma-separated unique entity IDs; maximum 20 |
+| `--ids` | Required comma-separated unique entity IDs; at most 64 KiB in total, no vendor count limit |
 | `--execute` | Send once after all write gates; default false (preview) |
 | `--dry-run` | Explicit preview; cannot combine with --execute |
 | `--confirm` | Exact operation followed by a space and the comma-separated IDs in supplied order |
@@ -259,7 +259,7 @@ Preview or request a name-only event action; parameterized actions refuse ENDPOI
 | `--fields` | Comma-separated output fields; default all |
 | `--full` | Show full strings instead of 500-character previews; default false |
 | `--help` | Show concise command help; default false |
-| `--ids` | Required comma-separated unique event IDs; maximum 20 |
+| `--ids` | Required comma-separated unique event IDs; at most 64 KiB in total, no vendor count limit |
 | `--execute` | Send once after all write gates; default false (preview) |
 | `--dry-run` | Explicit preview; cannot combine with --execute |
 | `--confirm` | Exact operation followed by a space and the comma-separated IDs in supplied order |
@@ -421,7 +421,7 @@ checkpoint-axi exception remove spam-allow <id> --execute --confirm 'exception.s
 
 Effect: write.
 
-Preview or remove 1-20 click-time items by caller-supplied IDs; existence is unverified (guide pages 97-98)
+Preview or remove click-time items by caller-supplied IDs; existence is unverified (guide pages 97-98)
 
 | Flag | Meaning |
 |---|---|
@@ -433,7 +433,7 @@ Preview or remove 1-20 click-time items by caller-supplied IDs; existence is unv
 | `--execute` | Send once after all write gates; default false (preview) |
 | `--dry-run` | Explicit preview; cannot combine with --execute |
 | `--confirm` | Exact operation followed by a space and every target from preview (payload sha256 for create and malware/url/dlp update, exception ID or comma-separated item IDs otherwise) |
-| `--ids` | Required 1-20 unique comma-separated click-time item IDs |
+| `--ids` | Required unique comma-separated click-time item IDs; at most 64 KiB in total |
 
 ```sh
 checkpoint-axi exception remove-items click-time --ids <id1>,<id2>

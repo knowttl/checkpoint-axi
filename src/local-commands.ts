@@ -125,17 +125,19 @@ export async function localCommand(argv: string[], store: ReturnType<typeof cred
     result[key] = (result[key] as Record<string, unknown>[]).map((row) => Object.fromEntries(columns.map((field) => [field, row[field]])));
   }
   let truncated = false;
-  const preview = (value: unknown): unknown => {
-    if (typeof value === "string" && value.length > 500 && !flags.has("--full")) {
+  // The confirmation is copied back verbatim, so it is never cut.
+  const preview = (value: unknown, key?: string): unknown => {
+    if (typeof value === "string" && value.length > 500 && !flags.has("--full") && key !== "confirm") {
       truncated = true;
       return `${value.slice(0, 500)}... (truncated, ${value.length} chars total)`;
     }
-    if (Array.isArray(value)) return value.map(preview);
-    if (value && typeof value === "object") return Object.fromEntries(Object.entries(value).map(([key, child]) => [key, preview(child)]));
+    if (Array.isArray(value)) return value.map((child) => preview(child));
+    if (value && typeof value === "object") return Object.fromEntries(Object.entries(value).map(([name, child]) => [name, preview(child, name)]));
     return value;
   };
   const projected = Object.fromEntries(fields.filter((field) => result[field] !== undefined).map((field) => [field,
     field === "cursor" || isDownload ? store.redactor.value(result[field]) : preview(store.redactor.value(result[field]))])) as Record<string, unknown>;
-  if (truncated && !isWrite) projected.help = [...(Array.isArray(projected.help) ? projected.help : []), "Repeat the command with --full to see complete strings"];
+  // Repeating a sent write would replay it, so only reads and previews offer --full.
+  if (truncated && (!isWrite || projected.outcome === "preview")) projected.help = [...(Array.isArray(projected.help) ? projected.help : []), "Repeat the command with --full to see complete strings"];
   return projected;
 }

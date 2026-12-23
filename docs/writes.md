@@ -2,9 +2,10 @@
 
 [Email](#email-writes) | [Events](#event-actions) | [Phishing and Spam](#anti-phishing-and-spam-writes) | [Anomaly and click-time](#anomaly-and-click-time-writes) | [Malware, URL and DLP](#malware-url-and-dlp-writes)
 
-Read-only by default.
-[Profile permissions](configuration.md) grant exact operations; previews also require these permissions.
-See [downloads](downloads.md) for the separate local file opt-in and [the safety design](design.md#read-write-and-download-safety) for journal invariants.
+With no setting, every profile allows writes, and the API client's own permissions decide what the service accepts.
+`CHECKPOINT_AXI_READ_ONLY=1` refuses every write, and the optional [profile restrictions](configuration.md#write-and-download-permissions) can refuse writes or limit them to exact operations.
+Previews follow the same rules.
+See [downloads](downloads.md) for private file output and [the safety design](design.md#read-write-and-download-safety) for journal invariants.
 Parsing or response-validation failures retain the [transport diagnostics](reads.md#doctor-and-transport), including when wrapped as `OUTCOME_UNKNOWN`; reconcile uncertain outcomes before any further action.
 When the service answers a write with an HTTP error, `OUTCOME_UNKNOWN` also carries that status as `vendorStatus`, for example 403 when the API client lacks permission.
 The outcome stays unknown, so reconcile before any further action.
@@ -12,10 +13,15 @@ The outcome stays unknown, so reconcile before any further action.
 ## Email writes
 
 `checkpoint-axi email quarantine --ids <id1>,<id2>` and `email restore --ids <id1>,<id2>` preview asynchronous email actions (guide pages 28-30).
-The selected file profile must opt in with `writes: { "allowWrites": true, "operations": ["email.quarantine", "email.restore"] }`, listing only the exact operations it needs.
-Wildcards never grant scope, environment-only profiles cannot write, and `CHECKPOINT_AXI_READ_ONLY` always wins.
-These gates apply to previews too.
-Supply 1-20 unique entity IDs, comma-separated without spaces.
+A profile can restrict them with `writes: { "operations": ["email.quarantine"] }`, which allows only the listed operations.
+Wildcards never match, and `CHECKPOINT_AXI_READ_ONLY` always wins.
+These rules apply to previews too.
+Supply unique entity IDs, comma-separated without spaces.
+The guide sets no maximum count (pages 28-29), so the tool only caps the ID list at 64 KiB, because `--ids` and `--confirm` each carry every ID and Linux caps one argument at 128 KiB.
+The service allows 20 requests per second and 300 per minute (page 9), and write runs keep to both by waiting between requests.
+One run reads every target twice and sends once, so about 140 targets fit in one run.
+Larger batches stop before the send and advise splitting the batch.
+A preview and its execution are separate runs that the service counts together, so wait a minute after previewing a large batch before executing it.
 Previews read each entity, verify its identity and email type, check the available action and show current state.
 An explicit `--dry-run` also previews and cannot combine with `--execute`.
 
@@ -39,15 +45,16 @@ An outcome-recording failure returns `OUTCOME_NOT_RECORDED` and requires reconci
 Successful submission returns `outcome: accepted`, `auditId` and per-entity `tasks` containing `entityId`, `taskId` and `outcome: accepted`.
 Use `checkpoint-axi task show <taskId>` to inspect execution; submission does not establish that an email was changed.
 Action requests never retry, including on 401 or 429, and never follow redirects.
-A disconnected, invalid, incomplete or otherwise unsuccessful acknowledgement returns `OUTCOME_UNKNOWN` with its audit ID.
+A refused, disconnected, invalid, incomplete or otherwise unsuccessful acknowledgement returns `OUTCOME_UNKNOWN` with its audit ID.
+A failure before the request reaches the network, such as an exhausted time or request budget, keeps its own error code, says nothing was sent, reports `outcome: NOT_SENT` and records `NOT_SENT` in the journal.
 Read back every target and reconcile the journal before any further action; never replay automatically.
 Write preflights, authentication and the action share the [transport limits](reads.md#doctor-and-transport); read retries also consume that budget.
 Automated write verification is offline and synthetic; live action behavior, auth shape and token lifetime require manual verification.
 
 ## Event actions
 
-`checkpoint-axi event action --ids <id>[,<id>] --name <action>` previews an action against 1-20 unique events (guide pages 35-37, 42-45).
-Enable `writes.allowWrites` and the exact `event.action.<name>` operation in the selected profile; forced read-only always wins.
+`checkpoint-axi event action --ids <id>[,<id>] --name <action>` previews an action against unique events, with the same 64 KiB ID list cap (guide pages 35-37, 42-45).
+A profile with an operations list must name the exact `event.action.<name>` operation, and forced read-only always wins.
 Execution requires `--execute --confirm 'event.action.<name> <ids>'`, with IDs in the supplied order.
 The write coordinator durably records intent, re-reads every event and sends one batch only if the action remains available on every target.
 Accepted responses identify a task for every event; use `checkpoint-axi task show <taskId>` to inspect execution.
@@ -61,7 +68,7 @@ Name-only actions send `eventActionParam: [""]`; this and all live-only behavior
 ## Anti-Phishing and Spam writes
 
 `exception create <kind>`, `exception update <kind> <id>` and `exception remove <kind> <id>` support `phishing-allow`, `phishing-block` and `spam-allow` (guide pages 61-69, 75-83).
-Every command uses the write coordinator, including previews: the selected file profile needs `writes.allowWrites: true` and the exact operation `exception.<kind>.<create|update|remove>`.
+Every command uses the write coordinator, including previews, and a profile with an operations list must name the exact operation `exception.<kind>.<create|update|remove>`.
 `CHECKPOINT_AXI_READ_ONLY` always wins.
 Each invocation targets one rule; update/remove require its exception ID.
 Create/update require `--input /absolute/rule.json`, a private regular JSON file (POSIX mode 0600; Windows protected DACL) containing the documented `requestData` fields directly, without an envelope:
@@ -111,7 +118,7 @@ Automated exception write verification uses offline synthetic fixtures; live exc
 ## Anomaly and click-time writes
 
 `exception create anomaly`, `exception remove anomaly <rule-id>`, `exception create click-time`, `exception update click-time <item-id>`, `exception remove click-time <item-id>` and `exception remove-items click-time --ids <id1>,<id2>` implement the documented requests on guide pages 84-99.
-Every operation uses the write coordinator and requires configured writes.allowWrites, exact operation scope `exception.<kind>.<action>` and no forced read-only override, including for previews.
+Every operation uses the write coordinator, including previews, and is refused by forced read-only, `writes.allowWrites: false` or an operations list without `exception.<kind>.<action>`.
 Create and update read a private absolute `--input` JSON file containing the requestData fields directly, without an envelope.
 Anomaly create accepts `addedBy` and `requestJson` with `whitelist-option:new_country`, `apply-to-past` (`Yes` or `No`), `anomaly-comment` and `event_id`:
 
@@ -137,7 +144,7 @@ Click-time create accepts `listItemName`, `listId` and `createdBy`; update addit
 }
 ```
 
-IDs contain 1-256 letters, digits, underscores or hyphens; remove-items requires 1-20 unique IDs.
+IDs contain 1-256 letters, digits, underscores or hyphens; remove-items requires unique IDs within the 64 KiB ID list cap.
 Unknown fields fail before authentication.
 Anomaly create/remove share a POST route, distinguished by their documented request bodies; remove sends `{ "requestData": { "ruleId": "<rule-id>" } }`.
 Click-time create and remove-items share POST items, distinguished by create fields or listItemIds; update sends PUT items/{item_id}, and remove sends a bodyless POST items/{item_id}.
@@ -185,7 +192,7 @@ These provisional input contracts follow the guide's request bodies: it publishe
 }
 ```
 
-Every command uses the write coordinator, with the exact operation `exception.<kind>.<create|update>`, configured write opt-in and forced read-only taking precedence.
+Every command uses the write coordinator, with the exact operation `exception.<kind>.<create|update>` checked against any operations list and forced read-only taking precedence.
 Commands preview by default; execution requires `--execute` and the exact preview confirmation.
 Both create and update confirmations bind the complete normalized payload and create-specific route choice by SHA-256, so changing either requires a new confirmation.
 The guide provides no response schemas for existence or no-op checks, so previews mark target state unverified, and initial/final state callbacks retain uncertainty without inferring identity or no-op state.

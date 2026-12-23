@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { closeSync, constants, fstatSync, fsyncSync, lstatSync, mkdirSync, openSync, readFileSync, unlinkSync, writeSync } from "node:fs";
 import { dirname } from "node:path";
 import { z } from "zod";
-import { credentialStore } from "./profiles.js";
+import { credentialStore, type SelectedProfile } from "./profiles.js";
 import { gateway } from "./transport.js";
 import { protectWindowsFile, windowsAcl } from "./private-file.js";
 import { responseInvalid } from "./response-invalid.js";
@@ -13,11 +13,28 @@ type Flags = Map<string, string>;
 const fail = (code: string, message: string, help: string[] = []): never => { throw new AxiError(message, code, help); };
 export type WriteAuthorization = Readonly<{ operation: string; targets: readonly string[]; profile: string; region: string }>;
 const authorizations = new WeakSet<WriteAuthorization>();
+// The guide sets no target maximum (pages 28-29, 42-43, 97-98). --ids and --confirm each carry every target, and Linux caps one argument at 128 KiB.
+export const MAX_TARGET_BYTES = 64 * 1024;
+export const validTargets = (targets: readonly string[]) => targets.length > 0 && new Set(targets).size === targets.length && Buffer.byteLength(targets.join(",")) <= MAX_TARGET_BYTES;
+// Authentication, one re-exchange, an initial and a final read of every target, the single send and spare requests for 429 retries.
+export const retrySpare = (targets: number) => Math.max(10, Math.ceil(targets / 5));
+export const mutationRequests = (targets: number) => 3 + 2 * targets + retrySpare(targets);
+export const TARGETS_HINT = "Supply unique comma-separated IDs totalling at most 64 KiB. The API sets no maximum count, but its limit of 300 requests per minute fits about 140 targets in one run";
+
+/** Profile settings only restrict: forced read-only or allowWrites false refuses writes, and an operations list allows only its operations. */
+export function requireWriteScope(store: Store, profile: SelectedProfile, operation: string): void {
+  const access = store.access(profile);
+  if (!access.writes) fail("WRITES_DISABLED", "Writes are disabled for the selected profile", [access.forcedReadOnly
+    ? `CHECKPOINT_AXI_READ_ONLY is true and refuses every write, including "${operation}"`
+    : `writes.allowWrites is false in the selected profile and refuses "${operation}". Remove it or set it to true`]);
+  if (access.operations && !access.operations.includes(operation)) fail("OPERATION_NOT_WRITABLE", "Operation is outside the selected profile's exact write scope",
+    [`writes.operations restricts the selected profile. Add "${operation}" to it or remove the list`]);
+}
 
 export function consumeWriteAuthorization(authorization: WriteAuthorization, operation: string, targets: readonly string[], profile: string, region: string): boolean {
   if (!authorizations.delete(authorization)) return false;
   return authorization.operation === operation && authorization.profile === profile && authorization.region === region
-    && targets.length > 0 && targets.length <= 20 && new Set(targets).size === targets.length
+    && validTargets(targets)
     && targets.every((target) => authorization.targets.includes(target));
 }
 
@@ -96,9 +113,11 @@ export async function coordinateWrite(args: {
   checkScope: () => void;
   readState: () => Promise<{ noop: boolean; state: unknown }>;
   send: (authorization: WriteAuthorization, checkScopeBeforeSend: () => void) => Promise<Record<string, unknown>>;
+  /** True once the mutating request was handed to the network; the only fact that makes a failure ambiguous. */
+  sent: () => boolean;
 }): Promise<Record<string, unknown>> {
   const { operation, targets, flags, store, checkScope, readState, send } = args;
-  if (!targets.length || targets.length > 20 || new Set(targets).size !== targets.length) fail("VALIDATION_ERROR", "Supply 1-20 unique targets");
+  if (!validTargets(targets)) fail("VALIDATION_ERROR", "Supply unique targets totalling at most 64 KiB", [TARGETS_HINT]);
   if (flags.has("--execute") && flags.has("--dry-run")) fail("VALIDATION_ERROR", "--execute cannot combine with --dry-run");
   checkScope();
   const current = await readState();
@@ -114,8 +133,15 @@ export async function coordinateWrite(args: {
   const meta = { auditId, ...args.scope, operation, targets, effect: "disruptive" };
   record({ ...meta, kind: "intent" });
   let fresh: Awaited<ReturnType<typeof readState>>;
+  // Every failure before the request reaches the network is journaled NOT_SENT and keeps its specific code.
+  const notSent = (error: unknown) => {
+    record({ ...meta, kind: "outcome", outcome: "NOT_SENT" });
+    const reason = error instanceof AxiError ? error : new AxiError("The write stopped before its request", "NOT_SENT");
+    const message = /nothing was sent/i.test(reason.message) ? reason.message : `Nothing was sent: ${reason.message}`;
+    return Object.assign(new AxiError(message, reason.code, [`Audit ID: ${auditId}`, ...reason.suggestions]), { cause: error, outcome: "NOT_SENT" });
+  };
   try { fresh = await readState(); checkScope(); }
-  catch (error) { record({ ...meta, kind: "outcome", outcome: "NOT_SENT" }); throw error; }
+  catch (error) { throw notSent(error); }
   if (fresh.noop) {
     record({ ...meta, kind: "outcome", outcome: "NOT_SENT" });
     return { outcome: "noop", preview, auditId };
@@ -129,10 +155,7 @@ export async function coordinateWrite(args: {
     catch (error) { scopeRevoked = true; throw error; }
   }); }
   catch (error) {
-    if (scopeRevoked) {
-      record({ ...meta, kind: "outcome", outcome: "NOT_SENT" });
-      throw error;
-    }
+    if (scopeRevoked || !args.sent()) throw notSent(error);
     record({ ...meta, kind: "outcome", outcome: "OUTCOME_UNKNOWN" });
     throw Object.assign(new AxiError("Action outcome is unknown; never replay automatically", "OUTCOME_UNKNOWN", [
       `Audit ID: ${auditId}`, "Inspect the write journal and read back every target before deciding what to do next",
@@ -155,23 +178,21 @@ const eventTask = task.extend({ eventId: z.string() });
 export async function eventWriteCommand(flags: Flags, store: Store, transport?: Parameters<typeof gateway>[3]) {
   const targets = flags.get("--ids")?.split(",") ?? [];
   const action = flags.get("--name");
-  if (!targets.length || targets.length > 20 || new Set(targets).size !== targets.length
-    || targets.some((id) => !/^[A-Za-z0-9][A-Za-z0-9_-]{0,255}$/.test(id))
+  if (!validTargets(targets) || targets.some((id) => !/^[A-Za-z0-9][A-Za-z0-9_-]{0,255}$/.test(id))
     || !action || !/^[a-z][A-Za-z0-9_-]{0,127}$/.test(action)) {
-    return fail("VALIDATION_ERROR", "Supply --name <action> and --ids with 1-20 unique comma-separated event IDs");
+    return fail("VALIDATION_ERROR", "Supply --name <action> and --ids with unique comma-separated event IDs", [TARGETS_HINT]);
   }
   if (flags.has("--execute") && flags.has("--dry-run")) return fail("VALIDATION_ERROR", "--execute cannot combine with --dry-run");
   store.readOnly();
   const profile = store.select(store.load(flags.get("--config"), true).config, flags.get("--profile"));
   const operation = `event.action.${action}`;
   const checkScope = () => {
-    if (store.readOnly() || !profile.writes.allowWrites) fail("WRITES_DISABLED", "Writes are disabled for the selected profile");
-    if (!profile.writes.operations.includes(operation)) fail("OPERATION_NOT_WRITABLE", "Operation is outside the selected profile's exact write scope");
+    requireWriteScope(store, profile, operation);
     const fresh = store.select(store.load(flags.get("--config"), true).config, flags.get("--profile"));
     if (JSON.stringify(fresh) !== JSON.stringify(profile)) fail("CONFIG_CHANGED", "Profile changed during the write; nothing was sent");
   };
   checkScope();
-  const session = gateway(profile, store.credentials(profile, true), store.redactor, transport, true);
+  const session = gateway(profile, store.credentials(profile, true), store.redactor, transport, true, mutationRequests(targets.length));
   const entities = new Map<string, string>();
   const readState = async () => {
     const states = [];
@@ -194,7 +215,7 @@ export async function eventWriteCommand(flags: Flags, store: Store, transport?: 
     }
     return { noop: false, state: states };
   };
-  return coordinateWrite({ operation, targets, flags, store, scope: { profile: profile.name, region: profile.region }, checkScope, readState, send: async (authorization) => {
+  return coordinateWrite({ operation, targets, flags, store, scope: { profile: profile.name, region: profile.region }, checkScope, readState, sent: session.mutationSent, send: async (authorization) => {
     const page = await session.eventAction(authorization, action, targets);
     const parsed = z.array(eventTask).safeParse(page.records);
     if (!parsed.success || parsed.data.length !== targets.length || new Set(parsed.data.map((item) => item.eventId)).size !== targets.length
@@ -209,9 +230,8 @@ export async function eventWriteCommand(flags: Flags, store: Store, transport?: 
 
 export async function emailWriteCommand(name: "email quarantine" | "email restore", flags: Flags, store: Store, transport?: Parameters<typeof gateway>[3]) {
   const targets = flags.get("--ids")?.split(",") ?? [];
-  if (!targets.length || targets.length > 20 || new Set(targets).size !== targets.length
-    || targets.some((id) => !/^[A-Za-z0-9][A-Za-z0-9_-]{0,255}$/.test(id))) {
-    return fail("VALIDATION_ERROR", "--ids must name 1-20 unique comma-separated entity IDs");
+  if (!validTargets(targets) || targets.some((id) => !/^[A-Za-z0-9][A-Za-z0-9_-]{0,255}$/.test(id))) {
+    return fail("VALIDATION_ERROR", "--ids must name unique comma-separated entity IDs", [TARGETS_HINT]);
   }
   if (flags.has("--execute") && flags.has("--dry-run")) return fail("VALIDATION_ERROR", "--execute cannot combine with --dry-run");
   store.readOnly();
@@ -219,13 +239,12 @@ export async function emailWriteCommand(name: "email quarantine" | "email restor
   const profile = store.select(loaded.config, flags.get("--profile"));
   const operation = name.replace(" ", ".");
   const checkScope = () => {
-    if (store.readOnly() || !profile.writes.allowWrites) fail("WRITES_DISABLED", "Writes are disabled for the selected profile");
-    if (!profile.writes.operations.includes(operation)) fail("OPERATION_NOT_WRITABLE", "Operation is outside the selected profile's exact write scope");
+    requireWriteScope(store, profile, operation);
     const fresh = store.select(store.load(flags.get("--config"), true).config, flags.get("--profile"));
     if (JSON.stringify(fresh) !== JSON.stringify(profile)) fail("CONFIG_CHANGED", "Profile changed during the write; nothing was sent");
   };
   checkScope();
-  const session = gateway(profile, store.credentials(profile, true), store.redactor, transport, true);
+  const session = gateway(profile, store.credentials(profile, true), store.redactor, transport, true, mutationRequests(targets.length));
   const action = name === "email quarantine" ? "quarantine" : "restore";
   let pending = targets;
   const readState = async () => {
@@ -247,7 +266,7 @@ export async function emailWriteCommand(name: "email quarantine" | "email restor
     pending = states.filter((state) => !state.noop).map((state) => state.id);
     return { noop: pending.length === 0, state: states };
   };
-  return coordinateWrite({ operation, targets, flags, store, scope: { profile: profile.name, region: profile.region }, checkScope, readState, send: async (authorization) => {
+  return coordinateWrite({ operation, targets, flags, store, scope: { profile: profile.name, region: profile.region }, checkScope, readState, sent: session.mutationSent, send: async (authorization) => {
     const page = await session.emailAction(authorization, action, pending);
     const parsed = z.array(task).safeParse(page.records);
     if (!parsed.success || parsed.data.length !== pending.length || new Set(parsed.data.map((item) => item.entityId)).size !== pending.length
