@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, dirname, join, resolve } from "node:path";
 import { performance } from "node:perf_hooks";
@@ -37,6 +37,13 @@ beforeAll(() => {
   entry = join(packageRoot, "bin/checkpoint-axi.js");
 }, 30_000);
 afterAll(() => { if (directory) rmSync(directory, { recursive: true, force: true }); });
+
+// All tests share packageRoot. A test that changes the package uses its own copy, which afterAll removes.
+function copyPackage(name: string): string {
+  const copy = join(dirname(packageRoot), name);
+  cpSync(packageRoot, copy, { recursive: true });
+  return copy;
+}
 
 function cli(args: string[], env: NodeJS.ProcessEnv = {}, bin = entry) {
   const home = env.HOME ?? directory;
@@ -110,8 +117,7 @@ test("opt-in packaged setup preserves settings, repeats without writes and repai
   expect(cli(["home", "--offline"], env).status).toBe(0);
   expect(readFileSync(settings, "utf8")).toBe(JSON.stringify(previous));
   expect(existsSync(plugin)).toBe(false);
-  const original = join(dirname(packageRoot), "original-package");
-  cpSync(packageRoot, original, { recursive: true });
+  const original = copyPackage("original-package");
   const originalEntry = join(original, "bin/checkpoint-axi.js");
   const setup = cli(["setup", "hooks"], env, originalEntry);
   expect(setup.status, setup.stdout + setup.stderr).toBe(0);
@@ -127,8 +133,7 @@ test("opt-in packaged setup preserves settings, repeats without writes and repai
   const before = [settings, codex, feature, plugin].map((path) => statSync(path).mtimeMs);
   expect(cli(["setup", "hooks"], env, originalEntry).status).toBe(0);
   expect([settings, codex, feature, plugin].map((path) => statSync(path).mtimeMs)).toEqual(before);
-  const moved = join(dirname(packageRoot), "relocated-package");
-  cpSync(packageRoot, moved, { recursive: true });
+  const moved = copyPackage("relocated-package");
   const repaired = cli(["setup", "hooks"], env, join(moved, "bin/checkpoint-axi.js"));
   expect(repaired.status, repaired.stdout + repaired.stderr).toBe(0);
   rmSync(original, { recursive: true });
@@ -212,19 +217,16 @@ test("packaged setup launches JavaScript hooks through Node despite PATH shadowi
   mkdirSync(bins);
   writeFileSync(join(bins, "checkpoint-axi-hook"), "#!/bin/sh\nexit 99\n", { mode: 0o755 });
   const env = { HOME: home, USERPROFILE: home, PATH: `${bins}${delimiter}${process.env.PATH}` };
-  expect(cli(["setup", "hooks"], env).status).toBe(0);
-  const hook = join(packageRoot, "bin/checkpoint-axi-hook.js");
-  const mode = statSync(hook).mode;
-  chmodSync(hook, 0o644);
-  try {
-    for (const relative of [".claude/settings.json", ".codex/hooks.json"]) {
-      const hook = JSON.parse(readFileSync(join(home, relative), "utf8")).hooks.SessionStart[0].hooks[0];
-      const executed = executeHook(hook, env);
-      expect(executed.status, executed.stdout + executed.stderr).toBe(0);
-      expect(decode(executed.stdout)).toMatchObject({ status: "not configured" });
-    }
-    await expectPluginContext(join(home, ".config/opencode/plugins/axi-checkpoint-axi-hook.js"), home);
-  } finally { chmodSync(hook, mode); }
+  const root = copyPackage("not-executable-package");
+  expect(cli(["setup", "hooks"], env, join(root, "bin/checkpoint-axi.js")).status).toBe(0);
+  chmodSync(join(root, "bin/checkpoint-axi-hook.js"), 0o644);
+  for (const relative of [".claude/settings.json", ".codex/hooks.json"]) {
+    const hook = JSON.parse(readFileSync(join(home, relative), "utf8")).hooks.SessionStart[0].hooks[0];
+    const executed = executeHook(hook, env);
+    expect(executed.status, executed.stdout + executed.stderr).toBe(0);
+    expect(decode(executed.stdout)).toMatchObject({ status: "not configured" });
+  }
+  await expectPluginContext(join(home, ".config/opencode/plugins/axi-checkpoint-axi-hook.js"), home);
 });
 
 test.skipIf(process.platform === "win32").each(["", ".", "relative-bin"])("setup avoids session-directory shadows with PATH entry %j", async (prefix) => {
@@ -256,17 +258,16 @@ test.skipIf(process.platform === "win32")("matching PATH hooks survive relocatio
   const bins = join(home, "bin");
   mkdirSync(bins);
   const launcher = join(bins, "checkpoint-axi-hook");
-  symlinkSync(join(packageRoot, "bin/checkpoint-axi-hook.js"), launcher);
+  const original = copyPackage("matching-package");
+  symlinkSync(join(original, "bin/checkpoint-axi-hook.js"), launcher);
   const env = { HOME: home, PATH: `${bins}${delimiter}${process.env.PATH}` };
-  const setup = cli(["setup", "hooks"], env);
+  const setup = cli(["setup", "hooks"], env, join(original, "bin/checkpoint-axi.js"));
   expect(setup.status, setup.stdout + setup.stderr).toBe(0);
-  const moved = join(dirname(packageRoot), "portable-package");
-  cpSync(packageRoot, moved, { recursive: true });
+  const moved = copyPackage("portable-package");
   rmSync(launcher);
   symlinkSync(join(moved, "bin/checkpoint-axi-hook.js"), launcher);
-  const hidden = `${packageRoot}-hidden`;
   const previousPath = process.env.PATH;
-  renameSync(packageRoot, hidden);
+  rmSync(original, { recursive: true });
   try {
     for (const relative of [".claude/settings.json", ".codex/hooks.json"]) {
       const hook = JSON.parse(readFileSync(join(home, relative), "utf8")).hooks.SessionStart[0].hooks[0];
@@ -276,10 +277,7 @@ test.skipIf(process.platform === "win32")("matching PATH hooks survive relocatio
     }
     process.env.PATH = env.PATH;
     await expectPluginContext(join(home, ".config/opencode/plugins/axi-checkpoint-axi-hook.js"), home);
-  } finally {
-    process.env.PATH = previousPath;
-    renameSync(hidden, packageRoot);
-  }
+  } finally { process.env.PATH = previousPath; }
 });
 
 test.each([
@@ -357,15 +355,13 @@ test("published metadata includes credential schema, inventory and generated dis
 });
 
 test("all version aliases work without the compiled command graph", () => {
-  const dist = join(packageRoot, "dist");
-  renameSync(dist, `${dist}-hidden`);
-  try {
-    for (const alias of ["--version", "-v", "-V"]) {
-      const result = cli([alias]);
-      expect(result.status, result.stderr).toBe(0);
-      expect(result.stdout).toBe(`${version}\n`);
-    }
-  } finally { renameSync(`${dist}-hidden`, dist); }
+  const root = copyPackage("no-dist-package");
+  rmSync(join(root, "dist"), { recursive: true });
+  for (const alias of ["--version", "-v", "-V"]) {
+    const result = cli([alias], {}, join(root, "bin/checkpoint-axi.js"));
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.stdout).toBe(`${version}\n`);
+  }
 });
 
 test("version startup stays close to the same machine's Node process floor", () => {
