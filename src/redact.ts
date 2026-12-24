@@ -1,3 +1,7 @@
+// Values shorter than this are hidden in plain, escaped and encoded form only,
+// because their base64 cores would be too short to be unambiguous.
+const MIN_ENCODED_SECRET = 8;
+
 // A form to find in text. Its percent escapes match with their hex digits in
 // any case, every other character exactly. The search looks for the longest
 // part without such digits, so the text itself is never rewritten to match.
@@ -60,6 +64,13 @@ export class SecretRedactor {
     this.secrets.add(secret);
     this.secrets.add(JSON.stringify(secret).slice(1, -1));
     if (secret.isWellFormed()) this.secrets.add(encodeURIComponent(secret));
+    if (secret.length < MIN_ENCODED_SECRET) return;
+    const bytes = Buffer.from(secret);
+    // Each of the three byte alignments gives a stable core inside longer base64 text.
+    for (const offset of [0, 1, 2]) {
+      const core = Buffer.concat([Buffer.alloc(offset), bytes]).toString("base64").slice(Math.ceil(offset * 8 / 6), Math.floor((offset + bytes.length) * 8 / 6));
+      for (const form of [core, core.replaceAll("+", "-").replaceAll("/", "_"), encodeURIComponent(core), core.replaceAll("/", "\\/")]) this.secrets.add(form);
+    }
   }
 
   text(value: string): string {
