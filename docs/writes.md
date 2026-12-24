@@ -21,6 +21,7 @@ The guide sets no maximum count (pages 28-29), so the tool only caps the ID list
 The service allows 20 requests per second and 300 per minute (page 9), and write runs keep to both by waiting between requests.
 One run reads every target twice and sends once, so about 140 targets fit in one run.
 Larger batches stop before the send and advise splitting the batch.
+A [hosted run](configuration.md#hosted-runs) takes at most 20 targets per write.
 A preview and its execution are separate runs that the service counts together, so wait a minute after previewing a large batch before executing it.
 Previews read each entity, verify its identity and email type, check the available action and show current state.
 An explicit `--dry-run` also previews and cannot combine with `--execute`.

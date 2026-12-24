@@ -21,6 +21,7 @@ Config/profile precedence, strict env-profile completeness and private-file rule
 C1-C2 have no private writes or token persistence.
 All resolved secret forms are registered for raw, JSON-escaped and URL-encoded output redaction before use, with percent escapes matched in any case.
 The client secret, the JSON credential pair and the bearer token (bare and as `Bearer <token>`) of at least 8 characters are also registered in base64 and base64url form at each of the three byte offsets, plain, percent-encoded or JSON-escaped.
+When a secret ends inside a base64 character, the match takes in that character and its padding.
 Shorter values and the other strings of a token response are hidden in raw, JSON-escaped and URL-encoded form only.
 
 C2 provides one closed HTTPS transport boundary with TLS verification, redirect refusal and a fresh `x-av-req-id` UUID per request.
@@ -47,7 +48,8 @@ Reads retry 429 at most twice, respecting `Retry-After`; writes never retry.
 The API client's own permissions decide access, and profile settings only restrict, as described in [configuration](configuration.md#write-and-download-permissions).
 The C6 write coordinator requires that no restriction refuses the operation, then preview, `--execute`, exact confirmation naming every target, and durable redacted intent before a single send.
 `CHECKPOINT_AXI_READ_ONLY` overrides configured write permission.
-The guide sets no maximum on `entityIds`, `eventIds` or `listItemIds` (pages 28-29, 42-43, 97-98), so there is no target count limit.
+The guide sets no maximum on `entityIds`, `eventIds` or `listItemIds` (pages 28-29, 42-43, 97-98), so there is no target count limit outside hosted runs.
+With `CHECKPOINT_AXI_HOSTED=1` a write takes at most 20 targets, the maximum of release 0.1.6, because a hosting service's existing roles were granted under it.
 The target list is capped at 64 KiB because `--ids` and `--confirm` each carry every target and Linux caps one argument at 128 KiB.
 The guide's 18 November 2026 revision adds rate limits of 20 requests per second, 300 per minute, 1200 per 5 minutes and 10000 per hour (page 9).
 Every session waits so that it never sends more than 20 requests in one second or 300 in one minute, honouring `Retry-After` within the 60-second budget.

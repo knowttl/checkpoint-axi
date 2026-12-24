@@ -43,38 +43,69 @@ function indexOfForm(text: string, form: Form, from: number): number {
   return -1;
 }
 
-// Replaces one form, left to right. A random credential fails the comparison
-// within a few characters, so only a form that repeats itself costs more time.
-function replaceForm(text: string, form: string, replacement: string): string {
-  if (!form.includes("%")) return text.split(form).join(replacement);
+// Replaces one form, left to right, up to where end() says the match stops. A
+// random credential fails the comparison within a few characters, so only a
+// form that repeats itself costs more time.
+function replaceForm(text: string, form: string, replacement: string, end?: (text: string, from: number) => number): string {
+  if (!end && !form.includes("%")) return text.split(form).join(replacement);
   const wanted = compileForm(form);
   let result = "", from = 0;
   for (let at = indexOfForm(text, wanted, 0); at !== -1; at = indexOfForm(text, wanted, from)) {
     result += text.slice(from, at) + replacement;
     from = at + form.length;
+    if (end) from = end(text, from);
   }
   return result + text.slice(from);
 }
 
+const BASE64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+const TAIL = /([\w+/-]|\\\/|%2b|%2f)(?:=|%3d){0,2}/iy;
+const spelled: Record<string, string> = { "-": "+", "_": "/", "\\/": "/", "%2b": "+", "%2f": "/" };
+
 export class SecretRedactor {
-  private readonly secrets = new Set<string>();
+  // Each form, with the base64 characters that hold the secret's last bits when it ends inside one.
+  private readonly secrets = new Map<string, string>();
+
+  private register(form: string, tail = ""): void {
+    const known = this.secrets.get(form) ?? "";
+    this.secrets.set(form, known.includes(tail) ? known : known + tail);
+  }
+
+  // Where a match ends once it takes in the tail character and its padding.
+  // Another secret that starts there stays whole, so that it is still found.
+  private tailEnd(text: string, from: number, tail: string): number {
+    TAIL.lastIndex = from;
+    const [match, char] = TAIL.exec(text) ?? [];
+    if (!match || !tail.includes(spelled[char!.toLowerCase()] ?? char!)) return from;
+    for (let at = from; at < from + match.length; at++) {
+      for (const form of this.secrets.keys()) if (formAt(text, at, compileForm(form))) return at;
+    }
+    return from + match.length;
+  }
 
   add(secret: string | undefined, base64 = true): void {
     if (!secret) return;
-    this.secrets.add(secret);
-    this.secrets.add(JSON.stringify(secret).slice(1, -1));
-    if (secret.isWellFormed()) this.secrets.add(encodeURIComponent(secret));
+    this.register(secret);
+    this.register(JSON.stringify(secret).slice(1, -1));
+    if (secret.isWellFormed()) this.register(encodeURIComponent(secret));
     if (!base64 || secret.length < MIN_ENCODED_SECRET) return;
     const bytes = Buffer.from(secret);
     // Each of the three byte alignments gives a stable core inside longer base64 text.
     for (const offset of [0, 1, 2]) {
-      const core = Buffer.concat([Buffer.alloc(offset), bytes]).toString("base64").slice(Math.ceil(offset * 8 / 6), Math.floor((offset + bytes.length) * 8 / 6));
-      for (const form of [core, core.replaceAll("+", "-").replaceAll("/", "_"), encodeURIComponent(core), core.replaceAll("/", "\\/")]) this.secrets.add(form);
+      const encoded = Buffer.concat([Buffer.alloc(offset), bytes]).toString("base64");
+      const end = Math.floor((offset + bytes.length) * 8 / 6);
+      const core = encoded.slice(Math.ceil(offset * 8 / 6), end);
+      // One or two bytes past a group of three leave 2 or 4 secret bits at the top of the next character.
+      const over = (offset + bytes.length) % 3, first = BASE64.indexOf(encoded[end]!);
+      const tail = over ? BASE64.slice(first, first + (over === 1 ? 16 : 4)) : "";
+      for (const form of [core, core.replaceAll("+", "-").replaceAll("/", "_"), encodeURIComponent(core), core.replaceAll("/", "\\/")]) this.register(form, tail);
     }
   }
 
   text(value: string): string {
-    for (const secret of [...this.secrets].sort((a, b) => b.length - a.length)) value = replaceForm(value, secret, "***redacted***");
+    for (const [form, tail] of [...this.secrets].sort(([a], [b]) => b.length - a.length)) {
+      value = replaceForm(value, form, "***redacted***", tail ? (text, from) => this.tailEnd(text, from, tail) : undefined);
+    }
     return value;
   }
 

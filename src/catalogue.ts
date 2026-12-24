@@ -142,13 +142,26 @@ export const catalogue = {
     examples: ["checkpoint-axi config path", "checkpoint-axi config path --fields config"] },
 } as const;
 
+// A hosted run takes at most 20 targets per write, so its help keeps the limit texts of release 0.1.6.
+const hostedTexts: Record<string, { description?: string; ids: string }> = {
+  "email quarantine": { ids: "Required comma-separated unique entity IDs; maximum 20" },
+  "email restore": { ids: "Required comma-separated unique entity IDs; maximum 20" },
+  "event action": { ids: "Required comma-separated unique event IDs; maximum 20" },
+  "exception remove-items": { description: "Preview or remove 1-20 click-time items by caller-supplied IDs; existence is unverified (guide pages 97-98)",
+    ids: "Required 1-20 unique comma-separated click-time item IDs" },
+};
+export function commandHelp(name: keyof typeof catalogue, hosted: boolean) {
+  const entry = catalogue[name], kept = hosted ? hostedTexts[name] : undefined;
+  return kept ? { ...entry, description: kept.description ?? entry.description, flags: { ...entry.flags, ids: kept.ids } } : entry;
+}
+
 export type CommandEffect = "read" | "write" | "local";
 const localCommands = new Set(["setup hooks", "auth status", "profile list", "config path"]);
 const readCommands = new Set(["email download", "attachment download", "attachment download-all", "exception list", "exception show", "event list", "event show", "task show", "email search", "email show", "doctor", "home"]);
 /** Every command outside the known read and local sets is a write, so a new command is never labelled a read by default. */
 export function commandEffect(command: string): CommandEffect { return localCommands.has(command) ? "local" : readCommands.has(command) ? "read" : "write"; }
 
-export function help(): Record<string, unknown> {
-  return { description: DESCRIPTION, commands: Object.fromEntries(Object.entries(catalogue).map(([name, entry]) => [name, entry.description])), effects: Object.fromEntries(Object.keys(catalogue).map((name) => [name, commandEffect(name)])),
+export function help(hosted: boolean): Record<string, unknown> {
+  return { description: DESCRIPTION, commands: Object.fromEntries(Object.keys(catalogue).map((name) => [name, commandHelp(name as keyof typeof catalogue, hosted).description])), effects: Object.fromEntries(Object.keys(catalogue).map((name) => [name, commandEffect(name)])),
     flags: common, version: "-v, -V, --version: print the bare version", examples: catalogue.home.examples };
 }

@@ -45,12 +45,14 @@ export function credentialStore(options: CredentialContext = {}, redactor = new 
     if (selected !== undefined && !selected.trim()) invalid("Config path must not be blank");
     return selected !== undefined ? resolve(selected) : (platform === "win32" ? win32.join : join)(toolDirectory("config", env, platform, home), "config.json");
   }
-  function readOnly(): boolean {
-    const value = env.CHECKPOINT_AXI_READ_ONLY?.toLowerCase();
+  function envBoolean(name: string, label: string): boolean {
+    const value = env[name]?.toLowerCase();
     if (value === undefined || value === "0" || value === "false") return false;
     if (value === "1" || value === "true") return true;
-    return invalid("Read-only override must be 1, true, 0 or false");
+    return invalid(`${label} must be 1, true, 0 or false`);
   }
+  const readOnly = () => envBoolean("CHECKPOINT_AXI_READ_ONLY", "Read-only override");
+  const hosted = () => envBoolean("CHECKPOINT_AXI_HOSTED", "Hosted marker");
   function load(explicit?: string, verifyAcl = false) {
     const path = configPath(explicit);
     let raw: unknown;
@@ -124,7 +126,7 @@ export function credentialStore(options: CredentialContext = {}, redactor = new 
       count: Object.keys(loaded.config.profiles).length, config: loaded.path };
   }
   const access = (profile: SelectedProfile) => profileAccess(profile, readOnly());
-  return { access, configPath, statePath: () => toolDirectory("state", env, platform, home), writeLogPath: () => env.CHECKPOINT_AXI_WRITE_LOG?.trim() || join(toolDirectory("state", env, platform, home), "writes.log"), readOnly, load, select, credentials, status, list, redactor };
+  return { access, configPath, statePath: () => toolDirectory("state", env, platform, home), writeLogPath: () => env.CHECKPOINT_AXI_WRITE_LOG?.trim() || join(toolDirectory("state", env, platform, home), "writes.log"), readOnly, hosted, load, select, credentials, status, list, redactor };
 }
 
 export type Access = { writes: boolean; operations?: readonly string[]; downloads: boolean; forcedReadOnly: boolean };

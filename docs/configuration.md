@@ -66,6 +66,8 @@ An env profile requires `CHECKPOINT_AXI_REGION`, `CHECKPOINT_AXI_CLIENT_ID` and 
 File-selected metadata never mixes with env-profile fields, though an explicit SecretRef can name an environment variable.
 Environment profiles have no `writes` or `downloads` object, so only `CHECKPOINT_AXI_READ_ONLY` restricts them.
 `CHECKPOINT_AXI_READ_ONLY` accepts `1`/`true` or `0`/`false` case-insensitively; any other value fails closed.
+A hosting service sets `CHECKPOINT_AXI_HOSTED` to `1`/`true` to mark a [hosted run](#hosted-runs).
+It accepts the same values, and any other value refuses every write.
 `CHECKPOINT_AXI_WRITE_LOG` overrides the write journal, defaulting to `writes.log` in the platform state directory.
 An empty override uses that default.
 
@@ -88,6 +90,14 @@ For example, `synthetic:scope` has a valid form, while `synthetic scope` does no
 There is no default: omitted means unset.
 Do not guess a tenant-authorized value.
 See [download requirements](downloads.md) for how email and attachment commands use scope, the remaining verification limits, and the download output checks.
+
+## Hosted runs
+
+A hosting service such as artium-axi sets `CHECKPOINT_AXI_HOSTED=1`.
+A hosted run then takes at most 20 targets per write, as release 0.1.6 did, and refuses more before any request, in previews too.
+This covers `email quarantine`, `email restore`, `event action` and `exception remove-items`, and their help names the limit.
+A refused write does not advise changing the profile, because whoever reads the hint cannot change it.
+Nothing else depends on the marker, so the hosting service still passes every write and download restriction itself.
 
 ## Write and download permissions
 

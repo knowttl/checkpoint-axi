@@ -116,7 +116,7 @@ test.each([
   expect(existsSync(out)).toBe(allowed);
 });
 
-// Artium has no hosted marker for this tool. It writes every hosted profile with downloads.allow false for tool runs,
+// The hosted marker only limits targets per write (hosted-runs.test.ts). Artium writes every hosted profile with downloads.allow false for tool runs,
 // sets CHECKPOINT_AXI_READ_ONLY=true unless the stored credential sets writes.allowWrites true, and its stored
 // credential schema requires an operations list with allowWrites. These are the three shapes a hosted run receives.
 test("a hosted run whose credential has no write setting still refuses writes and downloads", async () => {

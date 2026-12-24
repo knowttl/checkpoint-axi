@@ -145,6 +145,7 @@ File metadata never mixes with environment-profile fields; SecretRefs may explic
 | `CHECKPOINT_AXI_SAAS` | Environment-profile SaaS application name, not a URL; see [SaaS and scope](docs/configuration.md#saas-and-scope) for selection and format | `office365_emails` (Microsoft 365 email) |
 | `CHECKPOINT_AXI_SCOPE` | Environment-profile download scope; see [SaaS and scope](docs/configuration.md#saas-and-scope) for values and [download requirements](docs/downloads.md) for usage and permission limits | Unset |
 | `CHECKPOINT_AXI_READ_ONLY` | `1`/`true` refuses every write, `0`/`false` adds no restriction | Unset |
+| `CHECKPOINT_AXI_HOSTED` | `1`/`true` is set by a hosting service and keeps the maximum of 20 targets per write, `0`/`false` adds nothing | Unset |
 | `CHECKPOINT_AXI_WRITE_LOG` | Write journal path | State directory's `writes.log`; blank uses default |
 | `XDG_CONFIG_HOME` | Absolute config base on Linux/macOS | `~/.config` |
 | `XDG_STATE_HOME` | Absolute state base on Linux/macOS | `~/.local/state` |
