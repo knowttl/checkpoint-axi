@@ -83,9 +83,9 @@ test.each(lengths)("hides every character that ends the secret inside longer bas
 test("a base64 match does not swallow the start of another secret, and keeps a character that holds no secret bits", () => {
   const redactor = new SecretRedactor();
   redactor.add("synthetic??>s");
-  redactor.add("czecond-secret");
+  redactor.add("zecond-secret");
   const core = Buffer.from("synthetic??>s").toString("base64").slice(0, 17);
-  expect(redactor.text(`${core}czecond-secret`)).toBe("***redacted******redacted***");
+  expect(redactor.text(`${core}zecond-secret`)).toBe("***redacted******redacted***");
   expect(redactor.text(`${core}!`)).toBe("***redacted***!");
   expect(redactor.text(`${core}A`)).toBe("***redacted***A");
 });

@@ -113,8 +113,10 @@ test("hosted help names the 20 target limit, and other help does not", async () 
 });
 
 test("an invalid hosted marker refuses a write before any request and still lets help answer", async () => {
-  const cli = await setup({ CHECKPOINT_AXI_HOSTED: "yes" });
-  expect(await cli.run(["email", "restore", "--ids", "synthetic-1"])).toMatchObject({ code: 1, data: { error: { code: "CONFIG_INVALID", message: "Hosted marker must be 1, true, 0 or false" } } });
+  const cli = await setup({ CHECKPOINT_AXI_HOSTED: "yes" }, ["email.restore", "exception.phishing-allow.remove"]);
+  for (const args of [["email", "restore", "--ids", "synthetic-1"], ["exception", "remove", "phishing-allow", "synthetic-1"]]) {
+    expect(await cli.run(args)).toMatchObject({ code: 1, data: { error: { code: "CONFIG_INVALID", message: "Hosted marker must be 1, true, 0 or false" } } });
+  }
   expect(cli.requests).toEqual([]);
   expect(await cli.run(["email", "restore", "--help"])).toMatchObject({ code: 0, data: { command: "email restore" } });
 });
