@@ -23,3 +23,14 @@ test("leaves other percent escapes as they were", () => {
   redactor.add(secret);
   expect(redactor.text("path%2fto%3Fq")).toBe("path%2fto%3Fq");
 });
+
+test.each(["%", "%2", "%2f", "%%", "100%a", "a%af"])("hides the secret right after %s, plain and percent-encoded", (before) => {
+  for (const key of ["abc?def/ghi+1:2", "2f?bar>key/1+2", "key10?a>b/c+d~"]) {
+    const redactor = new SecretRedactor();
+    redactor.add(key);
+    for (const form of [key, encodeURIComponent(key), mixed(encodeURIComponent(key)), lower(encodeURIComponent(key))]) {
+      const shown = redactor.text(`x ${before}${form} ${before}`);
+      expect(shown, `${before} ${form}`).toBe(`x ${before}***redacted*** ${before}`);
+    }
+  }
+});
