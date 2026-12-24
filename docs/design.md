@@ -19,7 +19,7 @@ Only the fixed seven-gateway region map is supported; profiles cannot supply an 
 `src/private-file.ts` owns platform read security; configuration and secret source rules follow the AXI credential standard.
 Config/profile precedence, strict env-profile completeness and private-file rules are documented in [configuration](configuration.md).
 C1-C2 have no private writes or token persistence.
-All resolved secret forms are registered for raw, JSON-escaped and URL-encoded output redaction before use.
+All resolved secret forms are registered for raw, JSON-escaped and URL-encoded output redaction before use, with percent escapes matched in any case.
 
 C2 provides one closed HTTPS transport boundary with TLS verification, redirect refusal and a fresh `x-av-req-id` UUID per request.
 The guide uses `POST /auth/external` with `clientId` and `accessKey` (the client secret), then Bearer authorization under `/app/hec-api/v1.0` (pages 8-10).
