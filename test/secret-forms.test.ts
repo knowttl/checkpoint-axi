@@ -34,3 +34,27 @@ test.each(["%", "%2", "%2f", "%%", "100%a", "a%af"])("hides the secret right aft
     }
   }
 });
+
+test("goes on one character after a failed anchor", () => {
+  const redactor = new SecretRedactor();
+  redactor.add("2/");
+  expect(redactor.text("2%2%2F and 2%2%2f")).toBe("2%***redacted*** and 2%***redacted***");
+});
+
+test("matches letters outside an escape exactly", () => {
+  const redactor = new SecretRedactor();
+  redactor.add("abc?DEF");
+  expect(redactor.text("abc%3fDEF")).toBe("***redacted***");
+  expect(redactor.text("ABC%3fDEF")).toBe("ABC%3fDEF");
+  redactor.add("ab?CDEFG");
+  expect(redactor.text("ab%3fCDEFG")).toBe("***redacted***");
+  expect(redactor.text("AB%3fCDEFG")).toBe("AB%3fCDEFG");
+});
+
+test("hides a value of 8 characters in base64, and a shorter one only in raw, escaped and encoded form", () => {
+  const redactor = new SecretRedactor();
+  redactor.add("eight888");
+  redactor.add("seven77");
+  expect(redactor.text(Buffer.from("eight888").toString("base64"))).toContain("***redacted***");
+  expect(redactor.text(Buffer.from("seven77").toString("base64"))).toBe(Buffer.from("seven77").toString("base64"));
+});
