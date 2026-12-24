@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.2](https://github.com/knowttl/checkpoint-axi/compare/v0.2.1...v0.2.2) (2026-12-24)
+
+
+### Bug Fixes
+
+* keep the 20 target limit in hosted runs ([#60](https://github.com/knowttl/checkpoint-axi/issues/60)) ([5598b75](https://github.com/knowttl/checkpoint-axi/commit/5598b7504fd60647e0c667ec54f508895c1642a2))
+
 ## [0.2.1](https://github.com/knowttl/checkpoint-axi/compare/v0.2.0...v0.2.1) (2026-12-24)
 
 
