@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.2.1](https://github.com/knowttl/checkpoint-axi/compare/v0.2.0...v0.2.1) (2026-12-24)
+
+
+### Bug Fixes
+
+* hide registered secrets with percent escapes in any case ([#57](https://github.com/knowttl/checkpoint-axi/issues/57)) ([755e7f2](https://github.com/knowttl/checkpoint-axi/commit/755e7f250b75f3ca99f7603b53d2b97dc0b2c814))
+* hide the client secret and bearer token in base64 and base64url ([#59](https://github.com/knowttl/checkpoint-axi/issues/59)) ([9946cb6](https://github.com/knowttl/checkpoint-axi/commit/9946cb6411cda2376ca5167ff80b4c1501d836f8))
+
 ## [0.2.0](https://github.com/knowttl/checkpoint-axi/compare/v0.1.6...v0.2.0) (2026-12-23)
 
 
