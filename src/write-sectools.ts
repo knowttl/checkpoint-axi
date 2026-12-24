@@ -5,7 +5,7 @@ import { z } from "zod";
 import { readPrivateFile } from "./private-file.js";
 import type { credentialStore } from "./profiles.js";
 import { gateway } from "./transport.js";
-import { coordinateWrite, mutationRequests, requireWriteScope, TARGETS_HINT, validTargets } from "./writes.js";
+import { coordinateWrite, mutationRequests, requireWriteScope, targetRule } from "./writes.js";
 import { exceptionFamilies } from "./exceptions.js";
 
 export type SectoolsAction = "create" | "update" | "remove" | "remove-items" | "clear";
@@ -26,7 +26,8 @@ const sectoolCreate = z.strictObject({ ...sectoolFields, entity_type: text, enti
   file_name: z.string(), created_by_email: z.string(), is_exclusive: z.boolean() });
 const malwareCreate = sectoolCreate.extend({ exception_payload: condition });
 const sectoolUpdate = z.strictObject({ ...sectoolFields, exception_payload: condition });
-const fail = (code: string, message: string, help = ["Run checkpoint-axi exception create --help; live response identities remain unverified until commissioning through Artium"]): never => {
+const HELP = ["Run checkpoint-axi exception create --help; live response identities remain unverified until commissioning through Artium"];
+const fail = (code: string, message: string, help = HELP): never => {
   throw new AxiError(message, code, help); };
 
 export async function sectoolsWriteCommand(action: SectoolsAction, kind: string, id: string | undefined,
@@ -64,8 +65,9 @@ export async function sectoolsWriteCommand(action: SectoolsAction, kind: string,
   }
   const targets = action === "remove-items" ? flags.get("--ids")?.split(",") ?? [] : action === "create" || sectool
     ? [`sha256:${createHash("sha256").update(JSON.stringify(sectool ? { specific: flags.has("--specific"), data } : data)).digest("hex")}`] : [id!];
-  if (!validTargets(targets) || action === "remove-items" && targets.some((target) => !identifier.safeParse(target).success)) {
-    return fail("VALIDATION_ERROR", "Supply --ids with unique comma-separated item IDs", [TARGETS_HINT]);
+  const rule = targetRule(store);
+  if (!rule.valid(targets) || action === "remove-items" && targets.some((target) => !identifier.safeParse(target).success)) {
+    return fail("VALIDATION_ERROR", `Supply --ids with ${rule.unique} comma-separated item IDs`, rule.help);
   }
   if (action === "remove-items") data = { listItemIds: targets };
   if (kind === "anomaly" && action === "remove") data = { ruleId: id };
@@ -73,7 +75,7 @@ export async function sectoolsWriteCommand(action: SectoolsAction, kind: string,
   store.readOnly();
   const profile = store.select(store.load(flags.get("--config"), true).config, flags.get("--profile"));
   const checkScope = () => {
-    requireWriteScope(store, profile, operation);
+    requireWriteScope(store, profile, operation, HELP);
     const fresh = store.select(store.load(flags.get("--config"), true).config, flags.get("--profile"));
     if (JSON.stringify(fresh) !== JSON.stringify(profile)) fail("CONFIG_CHANGED", "Profile changed during the write; nothing was sent");
   };

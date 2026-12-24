@@ -1,7 +1,7 @@
 import { AxiError } from "axi-sdk-js";
 import { homedir } from "node:os";
 import { resolve } from "node:path";
-import { catalogue, commandEffect, DESCRIPTION, help, LIST_ROW_FIELDS, SETUP_GUIDANCE } from "./catalogue.js";
+import { catalogue, commandEffect, commandHelp, DESCRIPTION, help, LIST_ROW_FIELDS, SETUP_GUIDANCE } from "./catalogue.js";
 import { credentialStore } from "./profiles.js";
 import { doctor } from "./doctor.js";
 import { readCommand } from "./reads.js";
@@ -13,7 +13,9 @@ import { setupHooks } from "./setup-hooks.js";
 import type { gateway } from "./transport.js";
 
 export async function localCommand(argv: string[], store: ReturnType<typeof credentialStore>, transport?: Parameters<typeof gateway>[3]): Promise<Record<string, unknown>> {
-  if (argv.length === 1 && argv[0] === "--help") return help();
+  // An invalid marker still lets help answer. Every write refuses it.
+  const hostedHelp = () => { try { return store.hosted(); } catch { return false; } };
+  if (argv.length === 1 && argv[0] === "--help") return help(hostedHelp());
   const name = !argv.length || argv[0]?.startsWith("--") ? "home" : argv[0] === "home" || argv[0] === "doctor" ? argv[0] : argv.slice(0, 2).join(" ");
   const entry = Object.hasOwn(catalogue, name) ? catalogue[name as keyof typeof catalogue] : undefined;
   const usage = (message = "Unknown command, argument, duplicate or invalid flag"): never => { throw new AxiError(message, "VALIDATION_ERROR", [
@@ -44,7 +46,7 @@ export async function localCommand(argv: string[], store: ReturnType<typeof cred
       flags.set(flag, value!);
     }
   }
-  if (flags.has("--help")) return { command: name, effect: commandEffect(name), ...entry };
+  if (flags.has("--help")) return { command: name, effect: commandEffect(name), ...commandHelp(name as keyof typeof catalogue, hostedHelp()) };
   const available = isException ? name === "exception list" ? ["exceptions", "count", "total", "complete", "reason", "responseSchema", "help"] : ["exception", "responseSchema"]
     : name === "email search" || name === "event list" ? [name === "event list" ? "events" : "emails", "count", "total", "complete", "reason", "cursor", "expansion", "help"] : name.endsWith(" show") ? [name.split(" ")[0]!]
     : name === "doctor" ? ["region", "saas", "checks", "pass", "help"] : name === "auth status" ? ["profile", "source", "region", "origin", "saas", "clientSecret", "readOnly"]

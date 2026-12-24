@@ -18,7 +18,8 @@ const fields = { ...criteria, comment: z.string(), actionNeeded: z.string(), ign
 const payload = z.strictObject({ ...fields, entityId: z.string().regex(/^[A-Za-z0-9_-]+$/) }).partial();
 const record = z.object({ entityId: z.string().regex(/^[A-Za-z0-9_-]+$/),
   ...Object.fromEntries(Object.entries(fields).map(([key, value]) => [key, value.nullish()])) }).passthrough();
-const fail = (code: string, message: string): never => { throw new AxiError(message, code, ["Run checkpoint-axi exception create --help; inspect the preview before execution"]); };
+const HELP = ["Run checkpoint-axi exception create --help; inspect the preview before execution"];
+const fail = (code: string, message: string): never => { throw new AxiError(message, code, HELP); };
 
 export async function exceptionWriteCommand(name: `exception ${SectoolsAction}`, kind: string | undefined,
   id: string | undefined, flags: Map<string, string>, store: ReturnType<typeof credentialStore>, transport?: Parameters<typeof gateway>[3]) {
@@ -57,7 +58,7 @@ export async function exceptionWriteCommand(name: `exception ${SectoolsAction}`,
   store.readOnly();
   const profile = store.select(store.load(flags.get("--config"), true).config, flags.get("--profile"));
   const checkScope = () => {
-    requireWriteScope(store, profile, operation);
+    requireWriteScope(store, profile, operation, HELP);
     const fresh = store.select(store.load(flags.get("--config"), true).config, flags.get("--profile"));
     if (JSON.stringify(fresh) !== JSON.stringify(profile)) fail("CONFIG_CHANGED", "Profile changed during the write; nothing was sent");
   };

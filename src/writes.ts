@@ -21,14 +21,23 @@ export const retrySpare = (targets: number) => Math.max(10, Math.ceil(targets / 
 export const mutationRequests = (targets: number) => 3 + 2 * targets + retrySpare(targets);
 export const TARGETS_HINT = "Supply unique comma-separated IDs totalling at most 64 KiB. The API sets no maximum count, but its limit of 300 requests per minute fits about 140 targets in one run";
 
+/** The targets one write takes. A hosted run keeps the maximum of 20 and the error texts of release 0.1.6. */
+export function targetRule(store: Store) {
+  return store.hosted()
+    ? { valid: (targets: readonly string[]) => validTargets(targets) && targets.length <= 20, unique: "1-20 unique", total: "", help: undefined }
+    : { valid: validTargets, unique: "unique", total: " totalling at most 64 KiB", help: [TARGETS_HINT] };
+}
+
 /** Profile settings only restrict: forced read-only or allowWrites false refuses writes, and an operations list allows only its operations. */
-export function requireWriteScope(store: Store, profile: SelectedProfile, operation: string): void {
+export function requireWriteScope(store: Store, profile: SelectedProfile, operation: string, hostedHelp: string[] = []): void {
   const access = store.access(profile);
-  if (!access.writes) fail("WRITES_DISABLED", "Writes are disabled for the selected profile", [access.forcedReadOnly
+  // Whoever reads a hosted run's hint cannot change its settings, so it gets the hint of release 0.1.6.
+  const hint = (text: string) => store.hosted() ? hostedHelp : [text];
+  if (!access.writes) fail("WRITES_DISABLED", "Writes are disabled for the selected profile", hint(access.forcedReadOnly
     ? `CHECKPOINT_AXI_READ_ONLY is true and refuses every write, including "${operation}"`
-    : `writes.allowWrites is false in the selected profile and refuses "${operation}". Remove it or set it to true`]);
+    : `writes.allowWrites is false in the selected profile and refuses "${operation}". Remove it or set it to true`));
   if (access.operations && !access.operations.includes(operation)) fail("OPERATION_NOT_WRITABLE", "Operation is outside the selected profile's exact write scope",
-    [`writes.operations restricts the selected profile. Add "${operation}" to it or remove the list`]);
+    hint(`writes.operations restricts the selected profile. Add "${operation}" to it or remove the list`));
 }
 
 export function consumeWriteAuthorization(authorization: WriteAuthorization, operation: string, targets: readonly string[], profile: string, region: string): boolean {
@@ -117,7 +126,8 @@ export async function coordinateWrite(args: {
   sent: () => boolean;
 }): Promise<Record<string, unknown>> {
   const { operation, targets, flags, store, checkScope, readState, send } = args;
-  if (!validTargets(targets)) fail("VALIDATION_ERROR", "Supply unique targets totalling at most 64 KiB", [TARGETS_HINT]);
+  const rule = targetRule(store);
+  if (!rule.valid(targets)) fail("VALIDATION_ERROR", `Supply ${rule.unique} targets${rule.total}`, rule.help);
   if (flags.has("--execute") && flags.has("--dry-run")) fail("VALIDATION_ERROR", "--execute cannot combine with --dry-run");
   checkScope();
   const current = await readState();
@@ -178,9 +188,10 @@ const eventTask = task.extend({ eventId: z.string() });
 export async function eventWriteCommand(flags: Flags, store: Store, transport?: Parameters<typeof gateway>[3]) {
   const targets = flags.get("--ids")?.split(",") ?? [];
   const action = flags.get("--name");
-  if (!validTargets(targets) || targets.some((id) => !/^[A-Za-z0-9][A-Za-z0-9_-]{0,255}$/.test(id))
+  const rule = targetRule(store);
+  if (!rule.valid(targets) || targets.some((id) => !/^[A-Za-z0-9][A-Za-z0-9_-]{0,255}$/.test(id))
     || !action || !/^[a-z][A-Za-z0-9_-]{0,127}$/.test(action)) {
-    return fail("VALIDATION_ERROR", "Supply --name <action> and --ids with unique comma-separated event IDs", [TARGETS_HINT]);
+    return fail("VALIDATION_ERROR", `Supply --name <action> and --ids with ${rule.unique} comma-separated event IDs`, rule.help);
   }
   if (flags.has("--execute") && flags.has("--dry-run")) return fail("VALIDATION_ERROR", "--execute cannot combine with --dry-run");
   store.readOnly();
@@ -230,8 +241,9 @@ export async function eventWriteCommand(flags: Flags, store: Store, transport?: 
 
 export async function emailWriteCommand(name: "email quarantine" | "email restore", flags: Flags, store: Store, transport?: Parameters<typeof gateway>[3]) {
   const targets = flags.get("--ids")?.split(",") ?? [];
-  if (!validTargets(targets) || targets.some((id) => !/^[A-Za-z0-9][A-Za-z0-9_-]{0,255}$/.test(id))) {
-    return fail("VALIDATION_ERROR", "--ids must name unique comma-separated entity IDs", [TARGETS_HINT]);
+  const rule = targetRule(store);
+  if (!rule.valid(targets) || targets.some((id) => !/^[A-Za-z0-9][A-Za-z0-9_-]{0,255}$/.test(id))) {
+    return fail("VALIDATION_ERROR", `--ids must name ${rule.unique} comma-separated entity IDs`, rule.help);
   }
   if (flags.has("--execute") && flags.has("--dry-run")) return fail("VALIDATION_ERROR", "--execute cannot combine with --dry-run");
   store.readOnly();

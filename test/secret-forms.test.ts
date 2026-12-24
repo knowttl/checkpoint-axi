@@ -58,3 +58,42 @@ test("hides a value of 8 characters in base64, and a shorter one only in raw, es
   expect(redactor.text(Buffer.from("eight888").toString("base64"))).toContain("***redacted***");
   expect(redactor.text(Buffer.from("seven77").toString("base64"))).toBe(Buffer.from("seven77").toString("base64"));
 });
+
+// Lengths 3n, 3n+1 and 3n+2. The last two end inside a base64 character, which then holds 2 or 4 bits of the secret.
+const lengths = ["synthetic??>", "synthetic??>s", "synthetic??>s\u007f"];
+const spellings: [string, (text: string) => string][] = [["base64", (text) => text], ["base64url", (text) => text.replaceAll("+", "-").replaceAll("/", "_")],
+  ["percent-encoded base64", encodeURIComponent], ["lowercase percent-encoded base64", (text) => lower(encodeURIComponent(text))], ["JSON-escaped base64", (text) => text.replaceAll("/", "\\/")]];
+
+test.each(lengths.flatMap((key) => spellings.map(([name, spell]) => ({ key, bytes: key.length, name, spell }))))("hides a $bytes byte secret in $name with its last character and padding", ({ key, spell }) => {
+  const redactor = new SecretRedactor();
+  redactor.add(key);
+  expect(redactor.text(`a ${spell(Buffer.from(key).toString("base64"))} b`)).toBe("a ***redacted*** b");
+});
+
+test.each(lengths)("hides every character that ends the secret inside longer base64 text: %j", (key) => {
+  const redactor = new SecretRedactor();
+  redactor.add(key);
+  for (const before of ["", "x", "xy"]) for (const after of ["", "\0", "tail", "\u00ff\u00ff"]) {
+    const start = Math.ceil(before.length * 8 / 6), secretEnd = Math.ceil((before.length + key.length) * 8 / 6);
+    const text = Buffer.concat([Buffer.from(before), Buffer.from(key), Buffer.from(after, "latin1")]).toString("base64");
+    expect(redactor.text(text), `${before.length} before, ${after.length} after`).toBe(`${text.slice(0, start)}***redacted***${after ? text.slice(secretEnd) : ""}`);
+  }
+});
+
+test("a base64 match does not swallow the start of another secret, and keeps a character that holds no secret bits", () => {
+  const redactor = new SecretRedactor();
+  redactor.add("synthetic??>s");
+  redactor.add("zecond-secret");
+  const core = Buffer.from("synthetic??>s").toString("base64").slice(0, 17);
+  expect(redactor.text(`${core}zecond-secret`)).toBe("***redacted******redacted***");
+  expect(redactor.text(`${core}!`)).toBe("***redacted***!");
+  expect(redactor.text(`${core}A`)).toBe("***redacted***A");
+});
+
+test("two secrets that differ only in the bits of their last character are both hidden", () => {
+  const redactor = new SecretRedactor();
+  redactor.add("synthetic-key1");
+  redactor.add("synthetic-key2");
+  redactor.add("synthetic-key1");
+  for (const key of ["synthetic-key1", "synthetic-key2"]) expect(redactor.text(Buffer.from(key).toString("base64"))).toBe("***redacted***");
+});
