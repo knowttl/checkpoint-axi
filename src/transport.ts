@@ -55,7 +55,8 @@ export function decodePage(value: unknown, unverified = false): Page {
 // No field name or lifetime is commissioned yet (guide page 8).
 function tokenFrom(value: unknown, redactor: SecretRedactor): string {
   const register = (child: unknown): void => {
-    if (typeof child === "string") redactor.add(child);
+    // Ordinary text such as a date or a status stands here too, and its base64 form can occur in mail content and cursors.
+    if (typeof child === "string") redactor.add(child, false);
     else if (Array.isArray(child)) child.forEach(register);
     else if (object(child)) Object.values(child).forEach(register);
   };
@@ -72,7 +73,9 @@ function tokenFrom(value: unknown, redactor: SecretRedactor): string {
     }
   }
   if (invalid || tokens.size !== 1) throw failure("AUTH_SHAPE_UNVERIFIED", "Unverified auth token response shape; owner commissioning is required (API guide page 8 does not specify the shape)");
-  return [...tokens][0]!;
+  const token = [...tokens][0]!;
+  redactor.add(token);
+  return token;
 }
 
 export function gateway(profile: SelectedProfile, credentials: { clientId: string; clientSecret: string }, redactor: SecretRedactor, dependencies: Dependencies = {}, mutation = false, requestLimit: number = READ_LIMITS.requests, milliseconds: number = READ_LIMITS.milliseconds) {

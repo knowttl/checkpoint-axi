@@ -179,9 +179,27 @@ test("the client secret, the credential pair and the bearer token are hidden in 
     for (const form of [base64, url, mixed(encodeURIComponent(base64)), base64.replaceAll("/", "\\/")]) {
       const shown = store.redactor.text(form);
       expect(shown, form).toContain("***redacted***");
-      expect(shown.split("***redacted***").every((part) => part.length < 10), `${form} -> ${shown}`).toBe(true);
+      // Only the characters that also hold bits of the neighbouring bytes may remain, with the padding.
+      const rest = shown.split("***redacted***");
+      expect(rest, `${form} -> ${shown}`).toHaveLength(2);
+      expect(rest[0]!.length, `${form} -> ${shown}`).toBeLessThanOrEqual(pad ? pad + 1 : 0);
+      expect(rest[1], `${form} -> ${shown}`).toMatch(/^(?:|[\w+-]==?|[\w+-]%3[Dd](?:%3[Dd])?)$/);
     }
   }
+});
+
+test("ordinary strings of the token response do not hide base64 content or cursors", async () => {
+  const cursor = Buffer.from(JSON.stringify({ lastDate: "2026-12-24T02:00:00Z", saas: "office365_emails" })).toString("base64url");
+  const mail = Buffer.from("Accepted: the request was authenticated").toString("base64");
+  const { api, store } = await setup((request, response) => {
+    response.end(JSON.stringify(request.url === "/auth/external"
+      ? { token: "synthetic-token", expires_at: "2026-12-24T02:00:00Z", status: "authenticated", saas: "office365_emails", text: "Accepted" }
+      : { ...page, responseEnvelope: { ...page.responseEnvelope, scrollId: cursor } }));
+  });
+  const read = await api.read({ path: "/search/query", body: { entityFilter: { saas: "synthetic", startDate: "2026-01-01T00:00:00Z", endDate: "2026-01-02T00:00:00Z" } } });
+  expect(store.redactor.text(read.scrollId!)).toBe(cursor);
+  expect(store.redactor.text(mail)).toBe(mail);
+  expect(store.redactor.text(Buffer.from("synthetic-token").toString("base64"))).toBe("***redacted***");
 });
 
 test("the request budget includes auth and prevents an eleventh HTTP request", async () => {

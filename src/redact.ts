@@ -59,12 +59,12 @@ function replaceForm(text: string, form: string, replacement: string): string {
 export class SecretRedactor {
   private readonly secrets = new Set<string>();
 
-  add(secret: string | undefined): void {
+  add(secret: string | undefined, base64 = true): void {
     if (!secret) return;
     this.secrets.add(secret);
     this.secrets.add(JSON.stringify(secret).slice(1, -1));
     if (secret.isWellFormed()) this.secrets.add(encodeURIComponent(secret));
-    if (secret.length < MIN_ENCODED_SECRET) return;
+    if (!base64 || secret.length < MIN_ENCODED_SECRET) return;
     const bytes = Buffer.from(secret);
     // Each of the three byte alignments gives a stable core inside longer base64 text.
     for (const offset of [0, 1, 2]) {
